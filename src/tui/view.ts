@@ -34,7 +34,7 @@ export function balanceReport(state: State) {
     ...(w.monthly !== undefined ? [`Monthly cap ${toman(w.monthly)}`] : []),
     ...(w.rpm ? [`Rate limit  ${w.rpm} requests/min`] : []),
     "",
-    "Top up at https://agentro.ir/app/billing",
+    "↗ Top up at https://agentro.ir/app/billing",
   ].join("\n")
 }
 
@@ -74,7 +74,7 @@ export function details(m: Model, state: State) {
       ? "\nCatalog only. Unavailable in the prompt."
       : state.auth !== "connected"
         ? "\nConnect AgentRo in Settings → Providers."
-        : `\nUse /models to select AgentRo → ${m.name}.`,
+        : `\nUse /models to select this model.`,
   ]
     .filter(Boolean)
     .join("\n")
@@ -82,10 +82,16 @@ export function details(m: Model, state: State) {
 
 export function modelOptions(models: Model[]) {
   return models.map((m) => ({
-    title: m.name,
+    title: (m.selectable ? "◇ " : "▧ ") + m.name,
     value: m.id,
-    category: m.creator,
-    description: m.selectable ? market(m) : `${m.modality} · catalog only`,
+
+    description: m.selectable
+      ? m.offers === 0
+        ? "No offers"
+        : m.discount
+          ? m.discount + "% off"
+          : undefined
+      : `${m.modality} · catalog only`,
   }))
 }
 

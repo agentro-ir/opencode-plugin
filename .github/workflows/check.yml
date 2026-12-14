@@ -17,3 +17,8 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run check
       - run: git diff --exit-code -- dist
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: bun x playwright install --with-deps chromium --only-shell
+      - run: node scripts/layout.ts

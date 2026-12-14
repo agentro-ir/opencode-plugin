@@ -12,7 +12,7 @@ import { createEffect, createSignal, onCleanup, untrack } from "solid-js"
 import { editPath } from "./settings"
 import { AgentRo } from "./rpc"
 import type { State } from "./types"
-import { Explorer, money, metrics } from "./gui/explorer"
+import { Explorer, money } from "./gui/explorer"
 import css from "./gui/style.css?inline"
 
 export default Plugin.define({
@@ -107,12 +107,17 @@ export default Plugin.define({
         const wallet = !error() && data.wallet
         const warning = !wallet || wallet.available <= 0 || (wallet.limit > 0 && wallet.spent >= wallet.limit)
         const rows: ComposerPillRow[] = []
-        if (model) rows.push({ id: "model", label: model.name, detail: metrics(model), icon: "status" })
+        if (model)
+          rows.push({
+            id: "model",
+            label: model.name.length > 29 ? model.name.slice(0, 28) + "…" : model.name,
+            icon: "check",
+          })
         if (wallet && wallet.keyID)
           rows.push({
             id: "key",
             label: "Edit this key",
-            icon: "arrow-up-right",
+            icon: "key",
             run: () => open(editPath(wallet)),
           })
         rows.push(
@@ -122,8 +127,8 @@ export default Plugin.define({
             icon: "models",
             run: () => ctx.layout.open(panelID, input.session),
           },
-          { id: "refresh", label: "Refresh wallet and models", run: () => void read(true) },
-          { id: "billing", label: "Add funds", icon: "arrow-up-right", run: () => open("/app/billing") },
+          { id: "refresh", label: "Refresh data", icon: "refresh", run: () => void read(true) },
+          { id: "billing", label: "Add funds", icon: "credit-card", run: () => open("/app/billing") },
         )
         return {
           icon: "status",

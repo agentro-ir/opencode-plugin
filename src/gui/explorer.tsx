@@ -1,3 +1,22 @@
+import {
+  Activity,
+  ArrowDownLeft,
+  ArrowUpRight,
+  Check,
+  ChevronDown,
+  CircleAlert,
+  CreditCard,
+  ExternalLink,
+  KeyRound,
+  Layers,
+  ListFilter,
+  MessageSquare,
+  RefreshCw,
+  Search,
+  Settings2,
+  Star,
+  Wallet,
+} from "lucide-solid"
 import { editPath, preferences } from "../settings"
 import type { Context, PanelProps, Persisted } from "@opencode/plugin/gui"
 import { createMemo, createSignal, For, Show } from "solid-js"
@@ -6,15 +25,6 @@ import type { Model, State } from "../types"
 const format = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 })
 const price = (n: number) => (n > 0 && n < 0.01 ? "<0.01" : format.format(n))
 export const money = (n: number) => price(n) + " Toman"
-export const metrics = (m: Model) =>
-  [
-    m.ttft != null && format.format(m.ttft) + " ms TTFT",
-    m.tps != null && format.format(m.tps) + " tok/s",
-    m.uptime != null && format.format(m.uptime) + "% uptime",
-  ]
-    .filter(Boolean)
-    .join(" · ")
-
 const order = {
   Catalog: () => 0,
   "Lowest input price": (m: Model) => m.inputPrice ?? Infinity,
@@ -54,6 +64,7 @@ export function Explorer(props: Props) {
     const model = props.panel.screen.composer.model()
     return model?.providerID === "agentro" && model.modelID === id
   }
+
   const models = createMemo(() => {
     const terms = query().trim().toLowerCase().split(/\s+/)
     const rank = order[sort()]
@@ -80,7 +91,7 @@ export function Explorer(props: Props) {
 
   return (
     <section class="ar-explorer" aria-label="AgentRo">
-      <header>
+      <div class="ar-account">
         <div class="ar-line">
           <svg width="26" height="26" viewBox="0 0 48 48" aria-hidden="true">
             <rect width="48" height="48" rx="12" fill="#0b1220" />
@@ -96,8 +107,8 @@ export function Explorer(props: Props) {
             <circle cx="38" cy="16" r="3" fill="#fff" />
           </svg>
           <strong>AgentRo</strong>
-          <button class="ar-end" disabled={props.busy} onClick={props.refresh}>
-            {props.busy ? "Refreshing…" : "Refresh"}
+          <button class="ar-end ar-refresh" disabled={props.busy} onClick={props.refresh}>
+            <RefreshCw class={props.busy ? "ar-spin" : ""} /> Refresh
           </button>
         </div>
         <Show when={props.error}>
@@ -107,24 +118,29 @@ export function Explorer(props: Props) {
           {(data) => (
             <>
               <Show when={data().auth === "disconnected" || data().auth === "rejected"}>
-                <p>
+                <p role="alert">
                   {data().auth === "rejected" && "Credential rejected. "}Connect AgentRo in Settings →
                   Providers.
                 </p>
               </Show>
-              <Show when={!props.error && data().wallet}>
+              <Show when={key()}>
                 {(w) => (
                   <details class="ar-wallet">
                     <summary>
-                      <strong>{money(w().available)}</strong> available
+                      <Wallet />
+                      <strong aria-label={"Available credit " + money(w().available)}>
+                        {money(w().available)}
+                      </strong>
+                      <ChevronDown class="ar-chevron" />
                       <Show when={w().availableUSD != null}>
                         {" "}
-                        · {w().availableUSD!.toLocaleString("en-US", { maximumFractionDigits: 6 })} USD
+                        <span class="ar-equivalent">
+                          {w().availableUSD!.toLocaleString("en-US", { maximumFractionDigits: 6 })} USD
+                        </span>
                       </Show>
                     </summary>
-                    <p>
-                      {money(w().balance)} total · {money(w().reserved)} reserved
-                    </p>
+                    <p>Total {money(w().balance)}</p>
+                    <p>Reserved {money(w().reserved)}</p>
                     <p>
                       Key spend {money(w().spent)}
                       {w().limit > 0 && " of " + money(w().limit)}
@@ -141,6 +157,22 @@ export function Explorer(props: Props) {
                   </details>
                 )}
               </Show>
+              <Show
+                when={key() && key()!.limit > 0 && key()!.spent >= key()!.limit}
+                fallback={
+                  <Show when={key() && key()!.available <= 0}>
+                    <p class="ar-warning">
+                      <CircleAlert />
+                      No credit available
+                    </p>
+                  </Show>
+                }
+              >
+                <p class="ar-warning">
+                  <CircleAlert />
+                  Key limit reached
+                </p>
+              </Show>
               <Show when={data().walletError || data().auth === "unavailable"}>
                 <p role="alert">{data().walletError || "Wallet unavailable."}</p>
               </Show>
@@ -150,7 +182,11 @@ export function Explorer(props: Props) {
               <Show when={settings()}>
                 {(info) => (
                   <details class="ar-settings">
-                    <summary>Key and request settings</summary>
+                    <summary>
+                      <Settings2 />
+                      Key settings
+                      <ChevronDown class="ar-chevron" />
+                    </summary>
                     <Show when={key()?.keyID}>
                       <b>Saved on key #{key()?.keyID}</b>
                       <For each={info().saved}>{(line) => <p>{line}</p>}</For>
@@ -168,52 +204,66 @@ export function Explorer(props: Props) {
             </>
           )}
         </Show>
-        <div class="ar-line">
-          <button onClick={() => props.open("/app/billing")}>Add funds ↗</button>
-          <button onClick={() => props.open("/app/activity")}>Activity ↗</button>
+        <div class="ar-actions">
+          <button onClick={() => props.open("/app/billing")}>
+            <CreditCard />
+            Add funds
+          </button>
+          <button onClick={() => props.open("/app/activity")}>
+            <Activity />
+            Activity
+          </button>
           <button onClick={() => props.open(key() ? editPath(key()!) : "/app/keys")}>
-            {key()?.keyID ? "Edit this key ↗" : "Keys ↗"}
+            <KeyRound />
+            {key()?.keyID ? "Edit key" : "Keys"}
           </button>
         </div>
-        <input
-          type="search"
-          aria-label="Search models"
-          placeholder="Search models, creators, features…"
-          onInput={(e) => search(e.currentTarget.value)}
-        />
-        <div class="ar-line">
+      </div>
+      <div class="ar-tools">
+        <label class="ar-search">
+          <Search />
+          <input
+            type="search"
+            aria-label="Search models"
+            placeholder="Search models"
+            onInput={(e) => search(e.currentTarget.value)}
+          />
+        </label>
+        <div class="ar-filters">
           <For each={["Chat", "Starred", "All"]}>
             {(name) => (
               <button aria-pressed={filter() === name} onClick={() => show(name)}>
+                {name === "Chat" ? <MessageSquare /> : name === "Starred" ? <Star /> : <Layers />}
                 {name}
               </button>
             )}
           </For>
-          <select
-            class="ar-end"
-            aria-label="Sort models by"
-            onChange={(e) => sortBy(e.currentTarget.value as keyof typeof order)}
-          >
-            <For each={Object.keys(order)}>{(name) => <option value={name}>{name}</option>}</For>
-          </select>
         </div>
         <div class="ar-line ar-note">
-          {models().length} models
-          <Show when={props.state?.updatedAt}>
-            {(time) => (
-              <span class="ar-end">
-                Catalog ·{" "}
-                {new Date(time()).toLocaleString("en-US", { dateStyle: "short", timeStyle: "short" })}
-              </span>
-            )}
-          </Show>
+          <span>{models().length} models</span>
+          <label class="ar-sort ar-end">
+            <ListFilter />
+            <select
+              aria-label="Sort models by"
+              onChange={(e) => sortBy(e.currentTarget.value as keyof typeof order)}
+            >
+              <For each={Object.keys(order)}>{(name) => <option value={name}>{name}</option>}</For>
+            </select>
+            <ChevronDown />
+          </label>
         </div>
-      </header>
+      </div>
       <div class="ar-results">
         <For
           each={models()}
           fallback={
-            <p>{props.busy ? "Loading models…" : "No matching models. Try All or clear the search."}</p>
+            <p>
+              {props.busy
+                ? "Loading models…"
+                : !props.state?.models.length
+                  ? "No models available. Try Refresh."
+                  : "No matching models. Try All or clear the search."}
+            </p>
           }
         >
           {(m) => (
@@ -224,8 +274,8 @@ export function Explorer(props: Props) {
                   disabled={!m.selectable || props.error || props.state?.auth !== "connected" || active(m.id)}
                   onClick={() => choose(m.id)}
                 >
-                  {active(m.id) && "✓ "}
-                  {m.name}
+                  {active(m.id) ? <Check /> : m.selectable ? <MessageSquare /> : <Layers />}
+                  <span>{m.name}</span>
                 </button>
                 <button
                   class="ar-star ar-end"
@@ -233,30 +283,79 @@ export function Explorer(props: Props) {
                   aria-pressed={favorite(m.id)}
                   onClick={() => toggle(m.id)}
                 >
-                  {favorite(m.id) ? "★" : "☆"}
+                  <Star fill={favorite(m.id) ? "currentColor" : "none"} />
                 </button>
               </div>
-              <p>
-                {m.selectable
-                  ? m.context && format.format(m.context) + " context"
-                  : m.modality + " · Not a chat model"}
-                {m.discount != null && m.discount > 0 && <b> {format.format(m.discount)}% off</b>}
-              </p>
+              <div class="ar-line ar-meta">
+                <span>
+                  {m.selectable
+                    ? m.context && format.format(m.context) + " context"
+                    : m.modality + " · Browse only"}
+                </span>
+                <Show
+                  when={m.offers === 0}
+                  fallback={
+                    <Show when={m.discount != null && m.discount > 0}>
+                      <b class="ar-discount">{format.format(m.discount!)}% off</b>
+                    </Show>
+                  }
+                >
+                  <span class="ar-warning">
+                    <CircleAlert />
+                    No offers
+                  </span>
+                </Show>
+              </div>
               <Show when={m.unitPrice != null && m.unit}>
                 <p>
                   {money(m.unitPrice!)} / {m.unit}
                 </p>
               </Show>
-              <Show when={m.inputPrice != null && m.outputPrice != null}>
-                <p>
-                  {price(m.inputPrice!)} in · {price(m.outputPrice!)} out · Toman / 1M tokens
-                </p>
+              <Show when={m.inputPrice != null || m.outputPrice != null}>
+                <div class="ar-prices">
+                  <Show when={m.inputPrice != null}>
+                    <div>
+                      <span>
+                        <ArrowDownLeft />
+                        Input
+                      </span>
+                      <strong>{price(m.inputPrice!)}</strong>
+                    </div>
+                  </Show>
+                  <Show when={m.outputPrice != null}>
+                    <div>
+                      <span>
+                        <ArrowUpRight />
+                        Output
+                      </span>
+                      <strong>{price(m.outputPrice!)}</strong>
+                    </div>
+                  </Show>
+                </div>
+                <p class="ar-unit">Toman per 1M tokens</p>
               </Show>
-              <Show when={metrics(m)}>
-                <p>{metrics(m)}</p>
-              </Show>
+              <div class="ar-line ar-metrics">
+                {m.ttft != null && (
+                  <span>
+                    <b>{format.format(m.ttft)} ms</b>First token
+                  </span>
+                )}
+                {m.tps != null && (
+                  <span>
+                    <b>{format.format(m.tps)}</b>Tokens/s
+                  </span>
+                )}
+                {m.uptime != null && (
+                  <span>
+                    <b>{format.format(m.uptime)}%</b>Uptime
+                  </span>
+                )}
+              </div>
               <details>
-                <summary>Details</summary>
+                <summary>
+                  Details
+                  <ChevronDown class="ar-chevron" />
+                </summary>
                 <p>{m.id}</p>
                 <Show when={m.output}>
                   <p>{format.format(m.output!)} max output tokens</p>
@@ -271,13 +370,21 @@ export function Explorer(props: Props) {
                 <button
                   onClick={() => props.open("/models/" + m.id.split("/").map(encodeURIComponent).join("/"))}
                 >
-                  Model page ↗
+                  <ExternalLink />
+                  Model page
                 </button>
               </details>
             </article>
           )}
         </For>
       </div>
+      <Show when={props.state?.updatedAt}>
+        {(time) => (
+          <p class="ar-updated">
+            Updated {new Date(time()).toLocaleString("en-US", { dateStyle: "short", timeStyle: "short" })}
+          </p>
+        )}
+      </Show>
     </section>
   )
 }

@@ -12,7 +12,7 @@
 Use [OpenCode](https://opencode.ai) 2.5.1 and an [AgentRo account](https://agentro.ir). The Desktop extension uses OpenCode’s experimental GUI API. Install globally from Git with the prebuilt panel.
 
 ```sh
-opencode plugin add 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.2.0'
+opencode plugin add 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.2.1'
 opencode auth login agentro --method browser
 ```
 
@@ -24,7 +24,7 @@ Restart open clients. Run `opencode models` and look for `agentro/`. Choose a mo
 
 ### Upgrade an existing install
 
-If you already installed a pinned release, change the existing AgentRo package suffix in `opencode.json` to `#v1.2.0`. Restart OpenCode and check `opencode plugin list` for exactly one AgentRo entry. Adding a different tag with `plugin add` can leave both versions active. Keep the existing connection to avoid creating another key.
+If you already installed a pinned release, change the existing AgentRo package suffix in `opencode.json` to `#v1.2.1`. Restart OpenCode and check `opencode plugin list` for exactly one AgentRo entry. Adding a different tag with `plugin add` can leave both versions active. Keep the existing connection to avoid creating another key.
 
 ## Model limits
 
@@ -41,8 +41,8 @@ The plugin requests `GET /v1/models?currency=USD` and `GET /v1/me/balance?curren
 | In OpenCode | What you can do |
 | --- | --- |
 | Desktop → session panel menu → AgentRo | Search by name, creator or features such as `vision tools`. Sort by price, context, first-token latency, speed, uptime or discount. Star favorites and click a chat model to switch. |
-| Composer → AgentRo | Check spendable credit, inspect current model performance, refresh or add funds. |
-| `/agentro` | Browse model details in the terminal. Use `/models` to switch. |
+| Composer → AgentRo | Check spendable credit, see the selected model, refresh or add funds. |
+| `/agentro` | Browse model details in the terminal. Scroll reports with the arrow keys or Page Down. Press Esc to close. Use `/models` to switch. |
 | `/agentro-variant` | Choose an effort level when the catalog advertises effort controls. |
 | `/agentro-key` | Compare saved key settings with OpenCode’s request preferences and open the link for this exact key. |
 | `/agentro-balance` | View available and reserved funds, key spend, caps and requests per minute. |
@@ -54,7 +54,7 @@ Prices are current catalog estimates in Toman per million tokens or per displaye
 
 ## Edit your connected key
 
-In Desktop, expand **Key and request settings** in the AgentRo panel. In the terminal, run `/agentro-key`. Compare **Saved on key** with **OpenCode requests** and any **New browser keys only** values. Use **Edit this key** or the terminal link to open the signed-in key editor, save your changes and run `/agentro-refresh`. The link contains only the numeric key ID. The dashboard checks ownership. If the server does not yet return a key ID, the link opens the keys list.
+In Desktop, expand **Key settings** in the AgentRo panel. In the terminal, run `/agentro-key`. Compare **Saved on key** with **OpenCode requests** and any **New browser keys only** values. Use **Edit key** in the panel, **Edit this key** in the composer, or the terminal link to open the signed-in key editor, save your changes and run `/agentro-refresh`. The link contains only the numeric key ID. The dashboard checks ownership. If the server does not yet return a key ID, the link opens the keys list.
 
 For example, if the key has a 20% discount floor and the plugin requests 35%, the request carries 35%. Remove `minDiscount` from the plugin configuration to follow changes made in the dashboard. Account or key ZDR requirements always apply.
 
@@ -66,7 +66,7 @@ Edit the existing plugin entry in `~/.config/opencode/opencode.json`. Keep your 
 {
   "plugins": [
     {
-      "package": "git+https://github.com/agentro-ir/opencode-plugin.git#v1.2.0",
+      "package": "git+https://github.com/agentro-ir/opencode-plugin.git#v1.2.1",
       "options": {
         "routing": "balanced",
         "minDiscount": 20,
@@ -110,9 +110,11 @@ The plugin reads AgentRo’s public catalog and market data. When connected, it 
 ```sh
 ELECTRON_SKIP_BINARY_DOWNLOAD=1 bun install --frozen-lockfile
 bun run check
+bun x playwright install chromium --only-shell
+bun run test:layout
 bun run smoke
 ```
 
-Checks cover formatting, strict TypeScript, catalog and wallet mapping, credential changes, OAuth callbacks, terminal commands and a DOM test of the built Desktop bundle. The smoke test requires OpenCode 2.5.1 on PATH. It creates a temporary profile and routes both credential types to a loopback fixture. No AgentRo account or paid inference is needed. Commit the rebuilt `dist/gui-experimental.cjs` with GUI changes.
+Checks cover formatting, strict TypeScript, catalog and wallet mapping, credential changes, OAuth callbacks, terminal commands and a DOM test of the built Desktop bundle. The layout test uses Node 24 and Chromium to check both themes from 190 to 660 pixels with a full catalog. The smoke test requires OpenCode 2.5.1 on PATH. It creates a temporary profile and routes both credential types to a loopback fixture. No AgentRo account or paid inference is needed. Commit the rebuilt `dist/gui-experimental.cjs` with GUI changes.
 
 Based in part on the Surplus OpenCode plugin. See [MIT license and credits](./LICENSE).

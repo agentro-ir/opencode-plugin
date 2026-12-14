@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/solid */
+import { useTerminalDimensions } from "@opentui/solid"
 import { Plugin } from "@opencode/plugin/tui"
 import { createSignal, Show } from "solid-js"
 import { keyReport } from "./settings"
@@ -37,12 +38,46 @@ export default Plugin.define({
       const ref = model.current()
       return ref?.providerID === "agentro" ? state()?.models.find((m) => m.id === ref.modelID) : undefined
     }
-    const Footer = () => (
-      <Show when={status(state())}>
-        {(label) => <text fg={ctx.theme.text.muted}>AgentRo · {label()}</text>}
-      </Show>
-    )
-    ctx.ui.slot({ append: "prompt.footer.status", render: () => <Footer /> })
+    function report(title: string, message: string) {
+      dialog.show(() => {
+        const size = useTerminalDimensions()
+        return (
+          <box paddingX={2} gap={1}>
+            <text fg={ctx.theme.text.base} truncate>
+              <b>{title}</b>
+            </text>
+            <scrollbox focused scrollX={false} height={Math.max(2, Math.min(22, size().height - 12))}>
+              <text fg={ctx.theme.text.base} wrapMode="word" flexShrink={0}>
+                {message}
+              </text>
+            </scrollbox>
+            <text fg={ctx.theme.text.muted}>↑↓ Scroll Esc Close</text>
+          </box>
+        )
+      })
+    }
+    const Footer = () => {
+      const size = useTerminalDimensions()
+      return (
+        <Show when={status(state())}>
+          {(label) => (
+            <text
+              fg={label().endsWith(" Toman") ? ctx.theme.text.muted : ctx.theme.text.feedback.warning.base}
+            >
+              {size().width < 64 ? "◈ " + label() : "AgentRo · " + label()}
+            </text>
+          )}
+        </Show>
+      )
+    }
+    ctx.ui.slot({
+      append: "prompt.footer.status",
+      render: (input) => (
+        <Show when={input.sessionID && input.showDetails}>
+          <Footer />
+        </Show>
+      ),
+    })
     ctx.ui.slot({ append: "home.footer.status", render: () => <Footer /> })
     ctx.ui.slot({
       append: "sidebar.content",
@@ -54,7 +89,9 @@ export default Plugin.define({
                 <b>AgentRo</b>
               </text>
               <text fg={ctx.theme.text.muted}>{label()}</text>
-              <Show when={active()}>{(m) => <text fg={ctx.theme.text.muted}>{market(m())}</text>}</Show>
+              <Show when={active()}>
+                {(m) => <text fg={ctx.theme.text.muted}>{market(m()).split(" · ").join("\n")}</text>}
+              </Show>
               <Show when={state()?.catalogError}>
                 <text fg={ctx.theme.text.feedback.warning.base}>Stale · /agentro-refresh</text>
               </Show>
@@ -69,8 +106,8 @@ export default Plugin.define({
       if (!data) return
       if (!data.models.length) return warn("No models yet. Try /agentro-refresh.")
       const id = await dialog.select({
-        title: data.catalogError ? "AgentRo · cached catalog" : "AgentRo · model details",
-        placeholder: "Search name, provider, modality or feature",
+        title: data.catalogError ? "◇ Cached catalog" : "◇ AgentRo models",
+        placeholder: "Search models or features",
         current: active()?.id,
         options: modelOptions(data.models),
         search(query, options) {
@@ -79,17 +116,17 @@ export default Plugin.define({
         },
       })
       const chosen = data.models.find((m) => m.id === id)
-      if (chosen) await dialog.alert({ title: chosen.name, message: details(chosen, data) })
+      if (chosen) report("◇ Model details", chosen.name + "\n" + details(chosen, data))
     }
 
     async function balance() {
       const data = await read("list")
-      if (data) await dialog.alert({ title: "AgentRo · wallet and key limits", message: balanceReport(data) })
+      if (data) report("◈ Wallet and limits", balanceReport(data))
     }
 
     async function keySettings() {
       const data = await read("list")
-      if (data) await dialog.alert({ title: "AgentRo · key and request settings", message: keyReport(data) })
+      if (data) report("⚙ Key and request settings", keyReport(data))
     }
 
     async function refresh() {
@@ -108,11 +145,11 @@ export default Plugin.define({
       const variants = model.variant.list()
       if (!variants.length) return warn("This model has no variants.")
       const value = await dialog.select({
-        title: `AgentRo · ${ref.modelID}`,
+        title: `◫ AgentRo variants`,
         current: ref.variant ?? "",
         options: [
-          { title: "Model default", value: "" },
-          ...variants.map((value) => ({ title: value, value })),
+          { title: "○ Model default", value: "" },
+          ...variants.map((value) => ({ title: "◫ " + value, value })),
         ],
       })
       if (value === undefined) return
@@ -129,28 +166,28 @@ export default Plugin.define({
     ctx.keymap.layer(() => ({
       mode: "global",
       commands: [
-        { id: "agentro.models", title: "Browse AgentRo models", slash: { name: "agentro" }, run: browse },
+        { id: "agentro.models", title: "◇ Browse models", slash: { name: "agentro" }, run: browse },
         {
           id: "agentro.balance",
-          title: "AgentRo wallet and key limits",
+          title: "◈ Wallet and limits",
           slash: { name: "agentro-balance" },
           run: balance,
         },
         {
           id: "agentro.key",
-          title: "View and edit the connected AgentRo key",
+          title: "⚙ Key settings",
           slash: { name: "agentro-key" },
           run: keySettings,
         },
         {
           id: "agentro.refresh",
-          title: "Refresh AgentRo catalog and wallet",
+          title: "↻ Refresh data",
           slash: { name: "agentro-refresh" },
           run: refresh,
         },
         {
           id: "agentro.variant",
-          title: "Select AgentRo variant",
+          title: "◫ Select variant",
           slash: { name: "agentro-variant" },
           run: variant,
         },

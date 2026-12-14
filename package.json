@@ -1,6 +1,6 @@
 {
   "name": "agentro-opencode-plugin",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "AgentRo provider, model explorer and wallet for OpenCode",
   "type": "module",
   "exports": {
@@ -13,7 +13,8 @@
   "files": [
     "src",
     "dist",
-    "README.md"
+    "README.md",
+    "LICENSE-lucide"
   ],
   "keywords": [
     "opencode",
@@ -29,7 +30,8 @@
     "typecheck": "tsc --noEmit",
     "check": "prettier --check src test scripts && bun run typecheck && bun run test && bun run test:gui",
     "prepublishOnly": "bun run check",
-    "smoke": "bun scripts/smoke.ts"
+    "smoke": "bun scripts/smoke.ts",
+    "test:layout": "bun run bundle && node scripts/layout.ts"
   },
   "dependencies": {
     "@opencode/plugin": "2.5.1",
@@ -45,6 +47,8 @@
     "effect": "4.1.0",
     "electron": "^39.0.0",
     "happy-dom": "^21.0.4",
+    "lucide-solid": "^1.91.0",
+    "playwright": "^1.66.0",
     "prettier": "^3.10.3",
     "solid-js": "^1.9.0",
     "typescript": "^5.9.0",

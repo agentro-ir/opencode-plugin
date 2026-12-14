@@ -115,8 +115,13 @@ test("terminal registers the native slots and commands, changes a variant and un
       }),
     },
     keymap: {
-      layer(factory: () => { commands: { slash: { name: string }; run: () => Promise<void> }[] }) {
-        for (const command of factory().commands) commands.set(command.slash.name, command.run)
+      layer(
+        factory: () => { commands: { title: string; slash: { name: string }; run: () => Promise<void> }[] },
+      ) {
+        for (const command of factory().commands) {
+          expect(command.title).toMatch(/^[◇◈⚙↻◫] /)
+          commands.set(command.slash.name, command.run)
+        }
       },
     },
     ui: {
@@ -128,7 +133,10 @@ test("terminal registers the native slots and commands, changes a variant and un
       toast: { show: ({ message }: { message: string }) => messages.push(message) },
       dialog: {
         select: async () => choice,
-        alert: async ({ message }: { message: string }) => messages.push(message),
+        show: (render: unknown) => {
+          expect(typeof render).toBe("function")
+          messages.push("report")
+        },
       },
     },
   }
@@ -136,12 +144,12 @@ test("terminal registers the native slots and commands, changes a variant and un
   try {
     expect(slots).toEqual(["prompt.footer.status", "home.footer.status", "sidebar.content"])
     await commands.get("agentro-balance")!()
-    expect(messages.pop()).toContain("10,000 Toman")
+    expect(messages.pop()).toBe("report")
     await commands.get("agentro-key")!()
-    expect(messages.pop()).toContain("/app/keys?edit=42")
+    expect(messages.pop()).toBe("report")
     choice = chat.id
     await commands.get("agentro")!()
-    expect(messages.pop()).toContain("/models")
+    expect(messages.pop()).toBe("report")
     for (choice of ["high", undefined, ""]) await commands.get("agentro-variant")!()
     expect(variants).toEqual(["high", undefined])
     await commands.get("agentro-refresh")!()

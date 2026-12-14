@@ -119,16 +119,32 @@ async function mount(fail = false) {
   })
   await tick()
   const button = (label: string) =>
-    [...document.querySelectorAll("button")].find((b) => b.textContent === label)!
-  return { button, calls, emit, pill: () => registry.pill.show({ screen }) }
+    [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === label)!
+  return {
+    button,
+    calls,
+    emit,
+    pill: (modelID?: string) =>
+      registry.pill.show({
+        screen: modelID ? { composer: { model: () => ({ providerID: "agentro", modelID }) } } : screen,
+      }),
+  }
 }
 
 test("wallet, units, switch, favorite and catalog-only media", async () => {
   const { button, calls, pill } = await mount()
   expect(pill().label).toBe("AgentRo · 4,500 Toman")
+  expect(pill("one").rows[0]).toMatchObject({ icon: "check", label: "Model One" })
   expect(document.body.textContent).toContain("0.123456 USD")
-  expect(document.body.textContent).toContain("124 in · 432 out · Toman / 1M tokens")
-  expect(document.body.textContent).toContain("189 ms TTFT")
+  expect([...document.querySelectorAll(".ar-prices strong")].map((el) => el.textContent)).toEqual([
+    "124",
+    "432",
+  ])
+  expect(document.body.textContent).toContain("Toman per 1M tokens")
+  expect(pill().rows.map((row: any) => row.icon)).toEqual(["key", "models", "refresh", "credit-card"])
+  for (const action of document.querySelectorAll("button,summary"))
+    expect(action.querySelector("svg")).not.toBeNull()
+  expect(document.body.textContent).toContain("189 ms")
   button("Model One").click()
   expect(calls).toEqual([{ providerID: "agentro", modelID: "one" }])
   document.querySelector<HTMLButtonElement>('[aria-label="Favorite Model Two"]')!.click()
@@ -140,9 +156,9 @@ test("wallet, units, switch, favorite and catalog-only media", async () => {
   expect(document.body.textContent).toContain("75 Toman / image")
   expect(document.body.textContent).toContain("10%")
   expect(document.body.textContent).toContain("20% (plugin)")
-  button("Edit this key ↗").click()
+  button("Edit key").click()
   expect(calls).toContain("https://agentro.ir/app/keys?edit=42")
-  button("Activity ↗").click()
+  button("Activity").click()
   expect(calls).toContain("https://agentro.ir/app/activity")
 })
 
