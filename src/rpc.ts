@@ -45,6 +45,7 @@ const state = {
     wallet: {
       type: "object",
       properties: {
+        availableUSD: number,
         available: number,
         balance: number,
         reserved: number,

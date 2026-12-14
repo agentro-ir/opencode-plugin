@@ -114,6 +114,10 @@ export function Explorer(props: Props) {
                   <details class="ar-wallet">
                     <summary>
                       <strong>{money(w().available)}</strong> available
+                      <Show when={w().availableUSD != null}>
+                        {" "}
+                        · {w().availableUSD!.toLocaleString("en-US", { maximumFractionDigits: 6 })} USD
+                      </Show>
                     </summary>
                     <p>
                       {money(w().balance)} total · {money(w().reserved)} reserved

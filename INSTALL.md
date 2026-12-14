@@ -6,7 +6,7 @@ These instructions are for coding agents and automation working with OpenCode 2.
 2. With the user’s permission, install globally.
 
    ```sh
-   opencode plugin add 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.0.0'
+   opencode plugin add 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.1.0'
    ```
 
 3. Check `opencode auth list`. If connected, skip login. Otherwise explain that browser approval grants key management temporarily and creates a new inference key. Let the user choose sign-in or a preconfigured key. Only start the method they authorize in an interactive terminal.

@@ -18,7 +18,7 @@ const model = {
 const state: State = {
   auth: "connected",
   minDiscount: 20,
-  wallet: { available: 4500, reserved: 500, balance: 5000, limit: 900, spent: 300 },
+  wallet: { available: 4500, availableUSD: 0.123456, reserved: 500, balance: 5000, limit: 900, spent: 300 },
   models: [
     { ...model, inputPrice: 124, outputPrice: 432, ttft: 189 },
     { ...model, name: "Model Two", id: "two", ttft: 19, features: ["vision"] },
@@ -115,6 +115,7 @@ async function mount(fail = false) {
 test("wallet, units, switch, favorite and catalog-only media", async () => {
   const { button, calls, pill } = await mount()
   expect(pill().label).toBe("AgentRo · 4,500 Toman")
+  expect(document.body.textContent).toContain("0.123456 USD")
   expect(document.body.textContent).toContain("124 in · 432 out · Toman / 1M tokens")
   expect(document.body.textContent).toContain("189 ms TTFT")
   button("Model One").click()

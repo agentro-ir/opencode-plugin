@@ -32,7 +32,16 @@ const state: State = {
   models: [chat, image],
   auth: "connected",
   minDiscount: 20,
-  wallet: { balance: 10500, available: 10000, reserved: 500, spent: 300, limit: 0, monthly: 50000, rpm: 30 },
+  wallet: {
+    balance: 10500,
+    available: 10000,
+    availableUSD: 0.123456,
+    reserved: 500,
+    spent: 300,
+    limit: 0,
+    monthly: 50000,
+    rpm: 30,
+  },
 }
 
 test("footer shows spendable funds and distinguishes key limits from an empty wallet", () => {
@@ -46,6 +55,7 @@ test("footer shows spendable funds and distinguishes key limits from an empty wa
 
 test("wallet includes only present limits and hides stale balances after disconnect or rejection", () => {
   const report = balanceReport(state)
+  expect(report).toContain("0.123456 USD")
   for (const field of ["10,500 Toman", "Unlimited", "50,000 Toman", "30 requests/min", "/app/billing"]) {
     expect(report).toContain(field)
   }

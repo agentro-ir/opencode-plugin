@@ -14,6 +14,7 @@ export const row = {
     pricing: {
       currency: "IRT",
       unit: "per_1m_tokens",
+      alternate: { currency: "USD", input: 1.234567, output: 2, cache_read: 0.000001, cache_write: 0.02 },
       input_toman: 1500,
       output_toman: 3000,
       cache_read_toman: 35,

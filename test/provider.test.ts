@@ -14,7 +14,12 @@ test("standard provider model preserves limits and maps files, effort, tools and
   expect(m.variants.map((v) => String(v.id))).toEqual(["low", "medium", "high"])
   expect(m.variants[1].body).toEqual({ reasoning_effort: "medium" })
   expect(m.compatibility).toMatchObject({ streamUsage: true, maxTokensField: "max_completion_tokens" })
-  expect(m.cost).toEqual([])
+  expect(JSON.parse(JSON.stringify(m.cost))).toEqual([
+    { input: 1.234567, output: 2, cache: { read: 0.000001, write: 0.02 } },
+  ])
+  const legacy = models()
+  delete legacy[0].rates
+  expect(inventory(legacy)[0].cost).toEqual([])
 })
 test("non-chat inventory stays separate and nonstreaming text is browse-only", () => {
   const rows = feed.parse({
@@ -61,5 +66,8 @@ test("wallet strips secret fields, preserves limits and rejects a different curr
     rpm: 20,
     monthly: undefined,
   })
+  expect(wallet({ ...balance, alternate: { currency: "USD", available: 0.000001 } }).availableUSD).toBe(
+    0.000001,
+  )
   expect(() => wallet({ ...balance, currency: "other" })).toThrow()
 })

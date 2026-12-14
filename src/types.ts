@@ -21,6 +21,7 @@ export interface Model {
   zdr?: boolean
 }
 export interface Wallet {
+  availableUSD?: number
   available: number
   balance: number
   reserved: number

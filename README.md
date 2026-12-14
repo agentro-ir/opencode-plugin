@@ -12,7 +12,7 @@
 Use [OpenCode](https://opencode.ai) 2.5.1 and an [AgentRo account](https://agentro.ir). The Desktop extension uses OpenCode’s experimental GUI API. Install globally from Git with the prebuilt panel.
 
 ```sh
-opencode plugin add 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.0.0'
+opencode plugin add 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.1.0'
 opencode auth login agentro --method browser
 ```
 
@@ -28,7 +28,9 @@ Install on the machine and account running OpenCode. Other clients using the sam
 
 OpenCode supplies model IDs, context windows, maximum output tokens, input formats, tool support and reasoning variants. A model with a 1,048,576-token window and 384,000-token output limit keeps both numbers. An app may reserve part of the window for output or compaction. Streaming requests ask for token usage. The host chooses which fields to show.
 
-OpenCode’s standard cost field has no Toman unit, so the plugin leaves it empty. A zero estimate there does **not** mean free inference. Use the AgentRo panel or [activity](https://agentro.ir/app/activity) for Toman figures.
+OpenCode estimates session costs from AgentRo’s USD rates per million input, output, cache-read and cache-write tokens. Routes, discounts and token accounting can change the final charge. Missing rates or usage may produce a zero estimate. Check [activity](https://agentro.ir/app/activity) for settled charges in Toman.
+
+The plugin requests `GET /v1/models?currency=USD` and `GET /v1/me/balance?currency=USD`. These retain the Toman fields and add `agentro.pricing.alternate` and `alternate` respectively. The wallet details show available credit in both denominations. The compact balance stays in Toman. Older responses without the extra fields still work.
 
 ## Find the right model
 
@@ -53,7 +55,7 @@ Edit the existing plugin entry in `~/.config/opencode/opencode.json`. Keep your 
 {
   "plugins": [
     {
-      "package": "git+https://github.com/agentro-ir/opencode-plugin.git#v1.0.0",
+      "package": "git+https://github.com/agentro-ir/opencode-plugin.git#v1.1.0",
       "options": {
         "routing": "balanced",
         "minDiscount": 20,

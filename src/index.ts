@@ -5,7 +5,7 @@ import { inventory, options, provider } from "./provider"
 import { AgentRo } from "./rpc"
 import type { State } from "./types"
 
-const key = "catalog-v1"
+const key = "catalog-v2"
 const ttl = 15 * 60_000
 class HTTPError extends Error {
   constructor(readonly status: number) {
@@ -50,7 +50,7 @@ export default Plugin.define({
     const stale = () => !catalog.updatedAt || Date.now() - Date.parse(catalog.updatedAt) > ttl
     async function sync() {
       try {
-        const { data: rows } = feed.parse(await get("/v1/models", signal))
+        const { data: rows } = feed.parse(await get("/v1/models?currency=USD", signal))
         if (!rows.length) throw new Error()
         const stats = await markets(signal).catch(() => undefined)
         signal.throwIfAborted()
@@ -102,8 +102,8 @@ export default Plugin.define({
         }
         if (!secret) return { auth: "disconnected" }
         const [balance, models] = await Promise.all([
-          get("/v1/me/balance", signal, secret),
-          force || !allowed ? get("/v1/models", signal, secret) : undefined,
+          get("/v1/me/balance?currency=USD", signal, secret),
+          force || !allowed ? get("/v1/models?currency=USD", signal, secret) : undefined,
         ])
         if (models) allowed = new Set(feed.parse(models).data.map((m) => m.id))
         return { auth: "connected", wallet: wallet(balance) }

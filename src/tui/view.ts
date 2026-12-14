@@ -22,6 +22,9 @@ export function balanceReport(state: State) {
   if (state.auth !== "connected" || !w) return "Wallet unavailable. Try /agentro-refresh."
   return [
     `Available   ${toman(w.available)}`,
+    ...(w.availableUSD !== undefined
+      ? [`Equivalent  ${w.availableUSD.toLocaleString("en-US", { maximumFractionDigits: 6 })} USD`]
+      : []),
     `Reserved    ${toman(w.reserved)}`,
     `Balance     ${toman(w.balance)}`,
     "",

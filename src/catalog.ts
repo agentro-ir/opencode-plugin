@@ -4,6 +4,13 @@ import type { Model, Wallet } from "./types"
 const strings = z.array(z.string())
 const numeric = z.number()
 const optional = numeric.nullish()
+const rates = z.object({
+  currency: z.literal("USD"),
+  input: numeric.nonnegative(),
+  output: numeric.nonnegative(),
+  cache_read: numeric.nonnegative(),
+  cache_write: numeric.nonnegative(),
+})
 const row = z.object({
   id: z.string().min(1),
   created: z.int(),
@@ -24,6 +31,7 @@ const row = z.object({
       output_toman: numeric,
       cache_read_toman: numeric,
       best_discount_pct: numeric,
+      alternate: rates.optional().catch(undefined),
     }),
     media: z
       .object({ unit: z.string(), per_unit_toman: numeric, endpoint: z.string(), async: z.boolean() })
@@ -58,6 +66,7 @@ export interface Entry {
   type?: string
   inputs: string[]
   outputs: string[]
+  rates?: z.infer<typeof rates>
   released: number
 }
 
@@ -121,6 +130,7 @@ export function entries(catalog: Catalog): Entry[] {
       type,
       inputs: (m.input_modalities ?? ["text"]).map((i) => (i === "file" ? "pdf" : i)),
       outputs: m.output_modalities ?? ["text"],
+      rates: p.unit === "per_1m_tokens" ? p.alternate : undefined,
       released: created * 1000,
     }
   })
@@ -129,6 +139,10 @@ export function entries(catalog: Catalog): Entry[] {
 const balance = z.object({
   currency: z.literal("IRT"),
   balance_toman: z.int(),
+  alternate: z
+    .object({ currency: z.literal("USD"), available: numeric })
+    .optional()
+    .catch(undefined),
   reserved_toman: z.int(),
   available_toman: z.int(),
   spend_limit_toman: z.int(),
@@ -141,6 +155,7 @@ export function wallet(value: unknown): Wallet {
   const b = balance.parse(value)
   return {
     balance: b.balance_toman,
+    ...(b.alternate ? { availableUSD: b.alternate.available } : {}),
     reserved: b.reserved_toman,
     available: b.available_toman,
     spent: b.spent_toman,

@@ -108,8 +108,25 @@ try {
       ]),
     )
     assert.match(await run(["models"]), /agentro\/example-chat/)
-    const output = await run(["run", "-m", "agentro/example-chat#medium", "Respond locally"])
+    const output = await run([
+      "run",
+      "--format",
+      "json",
+      "-m",
+      "agentro/example-chat#medium",
+      "Respond locally",
+    ])
     assert.match(output, /Local response/)
+    const finish = output
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line))
+      .find((event) => event.type === "step_finish")
+    assert.equal(finish.part.tokens.input, 58)
+    assert.equal(finish.part.tokens.output, 2)
+    const expected =
+      (58 * row.agentro.pricing.alternate.input + 2 * row.agentro.pricing.alternate.output) / 1_000_000
+    assert(Math.abs(finish.part.cost - expected) < 1e-12, "Unexpected OpenCode cost estimate")
     const request = requests.find((r) => r.body.reasoning_effort === "medium")
     assert(request)
     assert.equal(request.key, "Bearer " + (value.access ?? value.key))

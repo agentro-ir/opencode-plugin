@@ -63,6 +63,7 @@ test("credential switches filter inventory, stale catalogs survive and RPC/stora
     async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input))
       const auth = new Headers(init?.headers).get("authorization")
+      if (url.pathname.startsWith("/v1/")) expect(url.searchParams.get("currency")).toBe("USD")
       if (offline) throw Error("offline")
       if (auth === "Bearer revoked") return new Response("sensitive", { status: 401 })
       if (url.pathname === "/v1/me/balance") return Response.json(balance)

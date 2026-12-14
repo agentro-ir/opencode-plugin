@@ -1,4 +1,5 @@
 import { Integration, Model, Provider } from "@opencode/plugin"
+import { Money } from "@opencode/schema/money"
 import { z } from "zod"
 import type { Entry } from "./catalog"
 
@@ -36,7 +37,7 @@ export function inventory(entries: Entry[], preferred?: string): Model.Info[] {
   const newest = Math.max(0, ...entries.map((e) => e.released))
   return entries
     .filter((e) => e.type)
-    .map(({ model: m, type, inputs, outputs, released }) => {
+    .map(({ model: m, type, inputs, outputs, released, rates }) => {
       const modelID = Model.ID.make(m.id)
       const flat = m.parameters.includes("reasoning_effort")
       const effort = flat || m.parameters.includes("reasoning")
@@ -66,7 +67,19 @@ export function inventory(entries: Entry[], preferred?: string): Model.Info[] {
             : undefined,
         limit: { context: m.context ?? 0, output: m.output ?? 0 },
         time: { released: m.selectable && preferred === m.id ? newest + 1 : released },
-        cost: [],
+        cost:
+          rates && (rates.input || rates.output)
+            ? [
+                {
+                  input: Money.USDPerMillionTokens.make(rates.input),
+                  output: Money.USDPerMillionTokens.make(rates.output),
+                  cache: {
+                    read: Money.USDPerMillionTokens.make(rates.cache_read),
+                    write: Money.USDPerMillionTokens.make(rates.cache_write),
+                  },
+                },
+              ]
+            : [],
         status: "active",
         enabled: true,
       })
