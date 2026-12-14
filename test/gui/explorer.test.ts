@@ -1,0 +1,159 @@
+import { afterEach, expect, test } from "bun:test"
+import { readFileSync } from "node:fs"
+import { createRequire } from "node:module"
+import type { State } from "../../src/types"
+
+const load = createRequire(import.meta.url)
+const solid = load("solid-js")
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
+const model = {
+  name: "Model One",
+  id: "one",
+  selectable: true,
+  creator: "Example",
+  modality: "text",
+  features: ["tools"],
+  parameters: [],
+}
+const state: State = {
+  auth: "connected",
+  minDiscount: 20,
+  wallet: { available: 4500, reserved: 500, balance: 5000, limit: 900, spent: 300 },
+  models: [
+    { ...model, inputPrice: 124, outputPrice: 432, ttft: 189 },
+    { ...model, name: "Model Two", id: "two", ttft: 19, features: ["vision"] },
+    {
+      ...model,
+      name: "Canvas",
+      id: "canvas",
+      selectable: false,
+      modality: "image",
+      unit: "image",
+      unitPrice: 75,
+    },
+  ],
+}
+
+const cleanup: Array<() => void> = []
+afterEach(() => {
+  for (const dispose of cleanup.splice(0)) dispose()
+  document.body.replaceChildren()
+})
+
+// Evaluate the release artifact with the same shared Solid runtime as its host.
+async function mount(fail = false) {
+  const gui = {
+    Plugin: { define: (d: unknown) => d },
+    Store: { global: () => [] },
+    Panel: "panel",
+    ComposerPill: "pill",
+    Style: "style",
+    MenuItem: "menu",
+  }
+  const exports: Record<string, any> = {}
+  const code = readFileSync(new URL("../../dist/gui-experimental.cjs", import.meta.url), "utf8")
+  new Function("exports", "require", code)(exports, (id: string) =>
+    id === "@opencode/plugin/gui" ? gui : id === "@opencode/plugin/rpc" ? { Rpc: gui.Plugin } : load(id),
+  )
+  const registry: Record<string, any> = {}
+  const calls: unknown[] = []
+  const [favorites, write] = solid.createSignal([])
+  let emit!: (event: { data: State }) => void
+  const screen = {
+    composer: {
+      model: () => undefined,
+      setModel: (m: unknown) => {
+        calls.push(m)
+        return true
+      },
+    },
+  }
+  const rpc = {
+    list: async () => state,
+    refresh: async () => {
+      if (fail) throw Error("offline")
+      return state
+    },
+    events: {
+      on: (_: string, handler: typeof emit) => {
+        emit = handler
+        return () => calls.push("off")
+      },
+    },
+  }
+  solid.createRoot((dispose: () => void) => {
+    cleanup.push(dispose)
+    exports.default.setup({
+      id: "agentro",
+      signal: new AbortController().signal,
+      client: { rpc: () => rpc },
+      stores: {
+        favorites: {
+          get value() {
+            return favorites()
+          },
+          update(fn: (ids: string[]) => void) {
+            const ids = [...favorites()]
+            fn(ids)
+            write(ids)
+          },
+        },
+      },
+      system: { openExternal: (url: string) => calls.push(url) },
+      add: (key: string, value: unknown) => {
+        registry[key] = value
+      },
+    })
+    document.body.append(registry.panel.render({ screen }))
+  })
+  await tick()
+  const button = (label: string) =>
+    [...document.querySelectorAll("button")].find((b) => b.textContent === label)!
+  return { button, calls, emit, pill: () => registry.pill.show({ screen }) }
+}
+
+test("wallet, units, switch, favorite and catalog-only media", async () => {
+  const { button, calls, pill } = await mount()
+  expect(pill().label).toBe("AgentRo · 4,500 Toman")
+  expect(document.body.textContent).toContain("124 in · 432 out · Toman / 1M tokens")
+  expect(document.body.textContent).toContain("189 ms TTFT")
+  button("Model One").click()
+  expect(calls).toEqual([{ providerID: "agentro", modelID: "one" }])
+  document.querySelector<HTMLButtonElement>('[aria-label="Favorite Model Two"]')!.click()
+  button("Starred").click()
+  expect(button("Model One")).toBeUndefined()
+  expect(button("Model Two")).toBeDefined()
+  button("All").click()
+  expect(button("Canvas").disabled).toBe(true)
+  expect(document.body.textContent).toContain("75 Toman / image")
+  button("Activity ↗").click()
+  expect(calls).toContain("https://agentro.ir/app/activity")
+})
+
+test("sort by TTFT and narrow by capability", async () => {
+  await mount()
+  const select = document.querySelector("select")!
+  select.value = "First token"
+  select.dispatchEvent(new Event("change", { bubbles: true }))
+  expect(document.querySelector("article")?.textContent).toContain("Model Two")
+  const input = document.querySelector("input")!
+  input.value = "example tools"
+  input.dispatchEvent(new Event("input", { bubbles: true }))
+  expect(document.querySelectorAll("article")).toHaveLength(1)
+  expect(document.querySelector("article")?.textContent).toContain("Model One")
+})
+
+test("hide stale credit on failure, recover on events and disable disconnected models", async () => {
+  const { button, pill, emit } = await mount(true)
+  button("Refresh").click()
+  await tick()
+  expect(pill().label).toContain("Unavailable")
+  expect(document.body.textContent).not.toContain("4,500")
+  emit({ data: { ...state, auth: "rejected", wallet: undefined } })
+  expect(document.body.textContent).toContain("Credential rejected")
+  expect(button("Model Two").disabled).toBe(true)
+  emit({ data: { ...state, auth: "disconnected", wallet: undefined } })
+  expect(pill()).toBeUndefined()
+  emit({ data: state })
+  expect(button("Model Two").disabled).toBe(false)
+})

@@ -1,0 +1,70 @@
+import { Rpc } from "@opencode/plugin/rpc"
+
+const string = { type: "string" } as const
+const number = { type: "number" } as const
+const strings = { type: "array", items: string } as const
+const empty = { type: "object", properties: {}, additionalProperties: false } as const
+const state = {
+  type: "object",
+  properties: {
+    models: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          id: string,
+          name: string,
+          creator: string,
+          modality: string,
+          selectable: { type: "boolean" },
+          features: strings,
+          parameters: strings,
+          context: number,
+          output: number,
+          inputPrice: number,
+          unitPrice: number,
+          unit: string,
+          outputPrice: number,
+          cachePrice: number,
+          discount: number,
+          uptime: number,
+          ttft: number,
+          tps: number,
+          offers: number,
+          zdr: { type: "boolean" },
+        },
+        required: ["id", "name", "creator", "modality", "selectable", "features", "parameters"],
+        additionalProperties: false,
+      },
+    },
+    auth: { type: "string", enum: ["connected", "disconnected", "rejected", "unavailable"] },
+    updatedAt: string,
+    catalogError: string,
+    walletError: string,
+    minDiscount: number,
+    wallet: {
+      type: "object",
+      properties: {
+        available: number,
+        balance: number,
+        reserved: number,
+        spent: number,
+        limit: number,
+        daily: number,
+        monthly: number,
+        rpm: number,
+      },
+      required: ["available", "balance", "reserved", "spent", "limit"],
+      additionalProperties: false,
+    },
+  },
+  required: ["models", "auth", "minDiscount"],
+  additionalProperties: false,
+} as const
+
+const read = { input: empty, output: state }
+export const AgentRo = Rpc.define({
+  id: "agentro",
+  methods: { list: read, refresh: read },
+  events: { updated: { schema: state } },
+})

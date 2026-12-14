@@ -1,0 +1,123 @@
+import { mkdtempSync, cpSync, symlinkSync, rmSync, mkdirSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import assert from "node:assert/strict"
+import { row, metrics, balance } from "../test/fixture"
+
+const root = mkdtempSync(join(tmpdir(), "agentro-smoke-"))
+const plugin = join(root, "plugin")
+const requests: Array<{ key: string | null; body: any; routing: string | null }> = []
+const server = Bun.serve({
+  hostname: "127.0.0.1",
+  port: 0,
+  async fetch(req) {
+    switch (new URL(req.url).pathname) {
+      case "/v1/models":
+        return Response.json({ data: [row] })
+      case "/api/models":
+        return Response.json({ data: [metrics], meta: { last_page: 1 } })
+      case "/v1/me/balance":
+        return Response.json(balance)
+      case "/v1/chat/completions": {
+        const body = await req.json()
+        requests.push({
+          key: req.headers.get("authorization"),
+          body,
+          routing: req.headers.get("x-routing-mode"),
+        })
+        const chunk = {
+          id: "test",
+          model: row.id,
+          created: 1700000000,
+          object: "chat.completion.chunk",
+          choices: [
+            { index: 0, delta: { role: "assistant", content: "Local response" }, finish_reason: "stop" },
+          ],
+          usage: { prompt_tokens: 58, completion_tokens: 2, total_tokens: 60 },
+        }
+        return body.stream
+          ? new Response("data: " + JSON.stringify(chunk) + "\n\ndata: [DONE]\n\n", {
+              headers: { "content-type": "text/event-stream" },
+            })
+          : Response.json({
+              ...chunk,
+              choices: [
+                { index: 0, message: { role: "assistant", content: "Example" }, finish_reason: "stop" },
+              ],
+            })
+      }
+      default:
+        return new Response("unexpected route", { status: 404 })
+    }
+  },
+})
+async function run(args: string[], input = "") {
+  const proc = Bun.spawn(["opencode", "--standalone", ...args], {
+    cwd: root,
+    env: {
+      PATH: process.env.PATH,
+      HOME: root,
+      XDG_CONFIG_HOME: root + "/config",
+      XDG_DATA_HOME: root + "/data",
+      XDG_CACHE_HOME: root + "/cache",
+      XDG_STATE_HOME: root + "/state",
+    },
+    stdin: Buffer.from(input),
+    stdout: "pipe",
+    stderr: "pipe",
+    timeout: 30000,
+  })
+  const [out, err, code] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ])
+  assert.equal(code, 0, err + out)
+  return out
+}
+try {
+  mkdirSync(plugin)
+  for (const name of ["src", "package.json", "dist"]) cpSync(name, join(plugin, name), { recursive: true })
+  symlinkSync(join(process.cwd(), "node_modules"), join(plugin, "node_modules"))
+  for (const file of ["provider.ts", "index.ts"]) {
+    const path = join(plugin, "src", file)
+    const source = await Bun.file(path).text()
+    assert(source.includes("https://agentro.ir"))
+    await Bun.write(path, source.replaceAll("https://agentro.ir", server.url.origin))
+  }
+  await Bun.write(
+    root + "/config/opencode/opencode.json",
+    JSON.stringify({ plugins: [{ package: plugin, options: { routing: "balanced" } }] }),
+  )
+  for (const value of [
+    { type: "key", key: "example-key" },
+    { type: "oauth", methodID: "browser", access: "example-browser", refresh: "", expires: 8640000000000000 },
+  ]) {
+    requests.length = 0
+    rmSync(root + "/data", { recursive: true, force: true })
+    await run(
+      ["auth", "import"],
+      JSON.stringify([
+        {
+          id: "cred_275145a420012xMqmCZ5KE0KFW",
+          integrationID: "agentro",
+          label: "AgentRo",
+          active: true,
+          value,
+        },
+      ]),
+    )
+    assert.match(await run(["models"]), /agentro\/example-chat/)
+    const output = await run(["run", "-m", "agentro/example-chat#medium", "Respond locally"])
+    assert.match(output, /Local response/)
+    const request = requests.find((r) => r.body.reasoning_effort === "medium")
+    assert(request)
+    assert.equal(request.key, "Bearer " + (value.access ?? value.key))
+    assert.equal(request.routing, "balanced")
+    assert.equal(request.body.model, row.id)
+    console.log(value.type, "passed")
+  }
+} finally {
+  server.stop(true)
+  rmSync(root, { recursive: true, force: true })
+}

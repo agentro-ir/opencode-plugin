@@ -1,0 +1,54 @@
+{
+  "name": "agentro-opencode-plugin",
+  "version": "1.0.0",
+  "description": "AgentRo provider, model explorer and wallet for OpenCode",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./tui": "./src/tui.tsx",
+    "./gui-experimental": "./dist/gui-experimental.cjs",
+    "./rpc": "./src/rpc.ts",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "dist",
+    "README.md"
+  ],
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "agentro"
+  ],
+  "license": "MIT",
+  "scripts": {
+    "bundle": "vite build",
+    "dev": "vite build --watch",
+    "test": "bun test --path-ignore-patterns 'test/gui/**'",
+    "test:gui": "bun run bundle && bun test --conditions=browser --preload ./test/gui/setup.ts test/gui",
+    "typecheck": "tsc --noEmit",
+    "check": "prettier --check src test scripts && bun run typecheck && bun run test && bun run test:gui",
+    "prepublishOnly": "bun run check",
+    "smoke": "bun scripts/smoke.ts"
+  },
+  "dependencies": {
+    "@opencode/plugin": "2.5.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@happy-dom/global-registrator": "^21.0.4",
+    "@opentui/core": "0.8.4",
+    "@opentui/solid": "0.8.4",
+    "@types/bun": "^1.3.0",
+    "@types/node": "^24.0.0",
+    "effect": "4.1.0",
+    "electron": "^39.0.0",
+    "happy-dom": "^21.0.4",
+    "prettier": "^3.10.3",
+    "solid-js": "^1.9.0",
+    "typescript": "^5.9.0",
+    "vite": "^7.0.0",
+    "vite-plugin-solid": "^2.11.0"
+  },
+  "repository": "github:agentro-ir/opencode-plugin"
+}

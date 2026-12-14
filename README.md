@@ -1,0 +1,105 @@
+<div align="center">
+  <img src="./mark.svg" width="72" alt="">
+  <h1>AgentRo for OpenCode</h1>
+  <p>Sign in once. Pick a model in OpenCode. Track your wallet in Toman.</p>
+  <a href="https://github.com/agentro-ir/opencode-plugin/actions/workflows/check.yml"><img alt="Checks" src="https://github.com/agentro-ir/opencode-plugin/actions/workflows/check.yml/badge.svg"></a>
+  <a href="./LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-0284c7"></a>
+  <p><a href="#install">Install</a> · <a href="./INSTALL.md">Agent instructions</a> · <a href="#model-limits">Model limits</a> · <a href="#options">Options</a> · <a href="https://agentro.ir/models">Live catalog</a></p>
+</div>
+
+## Install
+
+Use [OpenCode](https://opencode.ai) 2.5.1 and an [AgentRo account](https://agentro.ir). The Desktop extension uses OpenCode’s experimental GUI API. Install globally from Git with the prebuilt panel.
+
+```sh
+opencode plugin add 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.0.0'
+opencode auth login agentro --method browser
+```
+
+Approve **key management** in the browser. The plugin uses that permission once to create a dedicated **OpenCode** key. Each successful browser login creates another key. To use an existing key with your own restrictions, choose **Settings → Providers → AgentRo → Connect** or run `opencode auth login agentro --method key` instead. Enter the key at OpenCode’s masked prompt.
+
+Restart open clients. Run `opencode models` and look for `agentro/`. Choose a model with tools in `/models`. Listing models and checking the wallet do not run inference. Sending a prompt uses prepaid credit.
+
+**Installing with a coding agent?** Give it [INSTALL.md](./INSTALL.md). Never paste your API key or sign-in URL into a chat.
+
+## Model limits
+
+Install on the machine and account running OpenCode. Other clients using the same OpenCode provider can discover models under the same `agentro/` prefix. Remote environments have their own configurations.
+
+OpenCode supplies model IDs, context windows, maximum output tokens, input formats, tool support and reasoning variants. A model with a 1,048,576-token window and 384,000-token output limit keeps both numbers. An app may reserve part of the window for output or compaction. Streaming requests ask for token usage. The host chooses which fields to show.
+
+OpenCode’s standard cost field has no Toman unit, so the plugin leaves it empty. A zero estimate there does **not** mean free inference. Use the AgentRo panel or [activity](https://agentro.ir/app/activity) for Toman figures.
+
+## Find the right model
+
+| In OpenCode | What you can do |
+| --- | --- |
+| Desktop → session panel menu → AgentRo | Search by name, creator or features such as `vision tools`. Sort by price, context, first-token latency, speed, uptime or discount. Star favorites and click a chat model to switch. |
+| Composer → AgentRo | Check spendable credit, inspect current model performance, refresh or add funds. |
+| `/agentro` | Browse model details in the terminal. Use `/models` to switch. |
+| `/agentro-variant` | Choose an effort level when the catalog advertises effort controls. |
+| `/agentro-balance` | View available and reserved funds, key spend, caps and requests per minute. |
+| `/agentro-refresh` | Refresh the catalog, key restrictions and wallet. |
+
+Only streaming chat models appear as prompt choices. The provider also registers native types for embeddings, decisions, synchronous image generation, speech and transcription when supported. **All** includes browse-only entries such as video, music, image edits and realtime models. Use the [media guide](https://docs.agentro.ir/media) for those endpoints.
+
+Prices are current catalog estimates in Toman per million tokens or per displayed media unit. Actual charges depend on routing and usage. Market metrics include median time to first token (TTFT), tokens per second and uptime. Missing metrics stay blank. The plugin caches the public catalog across restarts and refreshes it every 15 minutes while running.
+
+## Options
+
+Edit the existing plugin entry in `~/.config/opencode/opencode.json`. Keep your other plugins. All settings are optional.
+
+```json
+{
+  "plugins": [
+    {
+      "package": "git+https://github.com/agentro-ir/opencode-plugin.git#v1.0.0",
+      "options": {
+        "routing": "balanced",
+        "minDiscount": 20,
+        "dailyLimitToman": 50000,
+        "maskSecrets": true
+      }
+    }
+  ]
+}
+```
+
+| Option | Effect |
+| --- | --- |
+| `routing` | Request `cheapest`, `fastest` or `balanced`. Omit to use the key default. |
+| `minDiscount` | Integer from 0 to 100. A positive floor can reduce availability. |
+| `zdr` | Require zero data retention routes. Defaults to false. |
+| `maskSecrets` | Ask the gateway to mask recognized secrets. Always keep credentials out of prompts. |
+| `mediaMaxCostToman` | Positive whole-Toman ceiling for media endpoints supporting cost limits. Does not cap chat. |
+| `dailyLimitToman`, `monthlyLimitToman` | Positive whole-Toman caps for **new keys created by browser login**. Omitted caps are unset. |
+| `defaultModel` | Prefer this slug in release-sorted lists without changing the user’s selected model. |
+
+Browser-created keys also inherit the configured routing, ZDR and discount preferences at creation. Changing options does not edit existing keys. Use [API keys](https://agentro.ir/app/keys) to change restrictions or revoke access.
+
+## Sign-in and privacy
+
+Browser sign-in uses OAuth authorization code with S256 PKCE, a random state and a five-minute loopback callback on `127.0.0.1`. The plugin requests `keys:write`, calls AgentRo’s `create_api_key` tool and requests revocation of the temporary grant even on provisioning failure. OpenCode stores the dedicated inference key as the connection credential. The plugin saves no OAuth refresh token. You can use manual key entry if you prefer to avoid granting key management.
+
+The plugin reads AgentRo’s public catalog and market data. When connected, it also reads your key’s model list and wallet. The UI receives selected model and wallet fields, never credentials. The plugin adds no analytics and does not send prompts to a separate service.
+
+**Disconnect** removes the local connection. Revoke the key separately in [API keys](https://agentro.ir/app/keys). If sign-in was interrupted, check that page before retrying and review connected apps if the grant could not be revoked.
+
+## Troubleshooting
+
+- **No AgentRo models** — Check `opencode auth list`, restart OpenCode and refresh. An existing `providers.agentro` declaration takes precedence. Back up any custom settings before migrating.
+- **Browser on another machine** — Use OpenCode’s redirect paste prompt if available, or choose key entry. Only paste a redirect into the OpenCode session that started it.
+- **No route** — Check the key’s model allowlist, ZDR and discount floor. Check [service status](https://status.agentro.ir/) for outages.
+- **Insufficient credit** — Compare available funds with key limits. [Top up](https://agentro.ir/app/billing) or adjust the key cap as appropriate.
+
+## Development
+
+```sh
+ELECTRON_SKIP_BINARY_DOWNLOAD=1 bun install --frozen-lockfile
+bun run check
+bun run smoke
+```
+
+Checks cover formatting, strict TypeScript, catalog and wallet mapping, credential changes, OAuth callbacks, terminal commands and a DOM test of the built Desktop bundle. The smoke test requires OpenCode 2.5.1 on PATH. It creates a temporary profile and routes both credential types to a loopback fixture. No AgentRo account or paid inference is needed. Commit the rebuilt `dist/gui-experimental.cjs` with GUI changes.
+
+Based in part on the Surplus OpenCode plugin. See [MIT license and credits](./LICENSE).

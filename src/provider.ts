@@ -1,0 +1,74 @@
+import { Integration, Model, Provider } from "@opencode/plugin"
+import { z } from "zod"
+import type { Entry } from "./catalog"
+
+export const options = z.object({
+  routing: z.enum(["fastest", "balanced", "cheapest"]).optional(),
+  minDiscount: z.int().min(0).max(100).default(0),
+  zdr: z.boolean().default(false),
+  maskSecrets: z.boolean().optional(),
+  mediaMaxCostToman: z.int().positive().optional(),
+  defaultModel: z.string().optional(),
+  dailyLimitToman: z.int().positive().optional(),
+  monthlyLimitToman: z.int().positive().optional(),
+})
+export type Options = z.infer<typeof options>
+const id = Provider.ID.make("agentro")
+export function provider(o: Options): Provider.Info {
+  const headers: Record<string, string> = {}
+  if (o.routing) headers["X-Routing-Mode"] = o.routing
+  if (o.minDiscount) headers["X-Min-Discount"] = String(o.minDiscount)
+  if (o.zdr) headers["X-ZDR"] = "true"
+  if (o.maskSecrets) headers["X-Agentro-Mask-Secrets"] = "on"
+  if (o.mediaMaxCostToman) headers["X-Agentro-Max-Cost-Toman"] = String(o.mediaMaxCostToman)
+  return Provider.Info.make({
+    id,
+    name: "AgentRo",
+    integrationID: Integration.ID.make(id),
+    activation: "auto",
+    package: "@opencode/ai/providers/openai-compatible",
+    settings: { baseURL: "https://agentro.ir/v1" },
+    headers,
+  })
+}
+
+export function inventory(entries: Entry[], preferred?: string): Model.Info[] {
+  const newest = Math.max(0, ...entries.map((e) => e.released))
+  return entries
+    .filter((e) => e.type)
+    .map(({ model: m, type, inputs, outputs, released }) => {
+      const modelID = Model.ID.make(m.id)
+      const flat = m.parameters.includes("reasoning_effort")
+      const effort = flat || m.parameters.includes("reasoning")
+      const variants =
+        type === "chat" && effort
+          ? ["low", "medium", "high"].map((level) => ({
+              id: Model.VariantID.make(level),
+              body: flat ? { reasoning_effort: level } : { reasoning: { effort: level } },
+            }))
+          : []
+      return Model.Info.make({
+        id: modelID,
+        modelID,
+        providerID: id,
+        type,
+        name: m.name,
+        capabilities: { tools: m.features.includes("tools"), input: inputs, output: outputs },
+        variants,
+        compatibility:
+          type === "chat"
+            ? {
+                streamUsage: true,
+                maxTokensField: m.parameters.includes("max_completion_tokens")
+                  ? "max_completion_tokens"
+                  : "max_tokens",
+              }
+            : undefined,
+        limit: { context: m.context ?? 0, output: m.output ?? 0 },
+        time: { released: m.selectable && preferred === m.id ? newest + 1 : released },
+        cost: [],
+        status: "active",
+        enabled: true,
+      })
+    })
+}

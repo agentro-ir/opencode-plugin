@@ -1,0 +1,41 @@
+export interface Model {
+  id: string
+  name: string
+  creator: string
+  modality: string
+  selectable: boolean
+  features: string[]
+  parameters: string[]
+  context?: number
+  output?: number
+  unitPrice?: number
+  unit?: string
+  inputPrice?: number
+  outputPrice?: number
+  cachePrice?: number
+  discount?: number
+  uptime?: number
+  ttft?: number
+  tps?: number
+  offers?: number
+  zdr?: boolean
+}
+export interface Wallet {
+  available: number
+  balance: number
+  reserved: number
+  spent: number
+  limit: number
+  daily?: number
+  monthly?: number
+  rpm?: number
+}
+export interface State {
+  models: Model[]
+  updatedAt?: string
+  catalogError?: string
+  auth: "connected" | "disconnected" | "rejected" | "unavailable"
+  wallet?: Wallet
+  walletError?: string
+  minDiscount: number
+}
