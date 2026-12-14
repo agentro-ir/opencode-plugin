@@ -34,10 +34,11 @@ export function provider(o: Options): Provider.Info {
 }
 
 export function inventory(entries: Entry[], preferred?: string): Model.Info[] {
-  const newest = Math.max(0, ...entries.map((e) => e.released))
+  const rank = (e: Entry) => Number(e.model.selectable && e.model.id === preferred)
   return entries
     .filter((e) => e.type)
-    .map(({ model: m, type, inputs, outputs, released, rates }) => {
+    .sort((a, b) => rank(b) - rank(a))
+    .map(({ model: m, type, inputs, outputs, rates }) => {
       const modelID = Model.ID.make(m.id)
       const flat = m.parameters.includes("reasoning_effort")
       const effort = flat || m.parameters.includes("reasoning")
@@ -66,7 +67,9 @@ export function inventory(entries: Entry[], preferred?: string): Model.Info[] {
               }
             : undefined,
         limit: { context: m.context ?? 0, output: m.output ?? 0 },
-        time: { released: m.selectable && preferred === m.id ? newest + 1 : released },
+        // AgentRo's created timestamp marks catalog import. Desktop hides all but
+        // the latest dated model per family. Zero means the release date is unknown.
+        time: { released: 0 },
         cost:
           rates && (rates.input || rates.output)
             ? [

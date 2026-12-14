@@ -71,3 +71,26 @@ test("wallet strips secret fields, preserves limits and rejects a different curr
   )
   expect(() => wallet({ ...balance, currency: "other" })).toThrow()
 })
+
+test("Desktop can list every undated chat model while the preferred slug leads the inventory", () => {
+  const rows = ["first", "second", "third"].map((id, i) => ({ ...row, id, created: 1700000000 + i * 86400 }))
+  const items = entries({
+    rows: feed.parse({
+      data: rows.map((r, i) => ({
+        ...r,
+        agentro: { ...r.agentro, added_at: i === 0 ? 1794992425 : undefined },
+      })),
+    }).data,
+    stats: [],
+    updatedAt: "",
+  })
+  expect(items[0].model.addedAt).toBe(1794992425)
+  expect(items[1].model.addedAt).toBeUndefined()
+  for (const preferred of [undefined, "third", "missing"]) {
+    const list = inventory(items, preferred)
+    expect(list.map((m) => String(m.id))).toEqual(
+      preferred === "third" ? ["third", "first", "second"] : ["first", "second", "third"],
+    )
+    expect(list.every((m) => m.enabled && m.time.released === 0)).toBe(true)
+  }
+})

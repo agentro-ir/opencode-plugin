@@ -15,6 +15,7 @@ const row = z.object({
   id: z.string().min(1),
   created: z.int(),
   agentro: z.object({
+    added_at: z.int().positive().max(8640000000000).optional().catch(undefined),
     display_name: z.string(),
     creator: z.string(),
     modality: z.string(),
@@ -67,12 +68,11 @@ export interface Entry {
   inputs: string[]
   outputs: string[]
   rates?: z.infer<typeof rates>
-  released: number
 }
 
 export function entries(catalog: Catalog): Entry[] {
   const stats = new Map(catalog.stats.map((m) => [m.slug, m]))
-  return catalog.rows.map(({ id, created, agentro: m }) => {
+  return catalog.rows.map(({ id, agentro: m }) => {
     const s = stats.get(id)
     const p = m.pricing
     const features = m.supported_features ?? []
@@ -98,6 +98,7 @@ export function entries(catalog: Catalog): Entry[] {
                   : undefined
     const model: Model = {
       id,
+      addedAt: m.added_at,
       name: m.display_name || id,
       creator: m.creator,
       modality: m.modality,
@@ -131,7 +132,6 @@ export function entries(catalog: Catalog): Entry[] {
       inputs: (m.input_modalities ?? ["text"]).map((i) => (i === "file" ? "pdf" : i)),
       outputs: m.output_modalities ?? ["text"],
       rates: p.unit === "per_1m_tokens" ? p.alternate : undefined,
-      released: created * 1000,
     }
   })
 }

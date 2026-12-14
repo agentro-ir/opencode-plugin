@@ -13,6 +13,7 @@ const state = {
         type: "object",
         properties: {
           id: string,
+          addedAt: number,
           name: string,
           creator: string,
           modality: string,

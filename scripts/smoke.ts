@@ -13,7 +13,7 @@ const server = Bun.serve({
   async fetch(req) {
     switch (new URL(req.url).pathname) {
       case "/v1/models":
-        return Response.json({ data: [row] })
+        return Response.json({ data: [row, { ...row, id: "second-chat", created: row.created + 86400 }] })
       case "/api/models":
         return Response.json({ data: [metrics], meta: { last_page: 1 } })
       case "/v1/me/balance":
@@ -107,7 +107,9 @@ try {
         },
       ]),
     )
-    assert.match(await run(["models"]), /agentro\/example-chat/)
+    const catalog = await run(["models"])
+    assert.match(catalog, /agentro\/example-chat/)
+    assert.match(catalog, /agentro\/second-chat/)
     const output = await run([
       "run",
       "--format",

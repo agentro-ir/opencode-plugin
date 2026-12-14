@@ -1,5 +1,6 @@
 export interface Model {
   id: string
+  addedAt?: number
   name: string
   creator: string
   modality: string

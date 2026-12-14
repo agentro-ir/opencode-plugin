@@ -13,7 +13,7 @@
 Use [OpenCode](https://opencode.ai) 2.5.1 and an [AgentRo account](https://agentro.ir). The Desktop extension uses OpenCode’s experimental GUI API. Install globally from Git with the prebuilt panel.
 
 ```sh
-opencode plugin add 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.3.0'
+opencode plugin add 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.3.1'
 opencode auth login agentro --method browser
 ```
 
@@ -25,7 +25,7 @@ Restart open clients. Run `opencode models` and look for `agentro/`. Choose a mo
 
 ### Upgrade an existing install
 
-If you already installed a pinned release, change the existing AgentRo package suffix in `opencode.json` to `#v1.3.0`. Restart OpenCode and check `opencode plugin list` for exactly one AgentRo entry. Adding a different tag with `plugin add` can leave both versions active. Keep the existing connection to avoid creating another key.
+If you already installed a pinned release, change the existing AgentRo package suffix in `opencode.json` to `#v1.3.1`. Restart OpenCode and check `opencode plugin list` for exactly one AgentRo entry. Adding a different tag with `plugin add` can leave both versions active. Keep the existing connection to avoid creating another key.
 
 ## Track key usage
 
@@ -47,7 +47,9 @@ The plugin requests `GET /v1/models?currency=USD` and `GET /v1/me/balance?curren
 
 ## Find the right model
 
-In Desktop, open **AgentRo** from the session panel menu. Star models to compare their prices and speed, then expand **Key settings** to see how OpenCode routes your requests.
+In the Desktop model picker, search for `agentro` to see the provider’s chat models. Use **Manage models** to restore any you hid.
+
+For the explorer, open **AgentRo** from the session panel menu. **Recently added** sorts by the upstream catalog timestamp (`agentro.added_at`), with undated entries last. Expand **Details** to see the date. OpenCode treats dated models as releases and hides older entries by default, so the plugin keeps catalog dates separate from release dates. Star models to compare their prices and speed, then expand **Key settings** to see how OpenCode routes your requests.
 
 [![Desktop in dark and light mode. The Starred tab compares two models, and the expanded wallet shows spending limits, saved key settings and request preferences.](./docs/screenshots/desktop.png)](./docs/screenshots/desktop.png)
 
@@ -81,7 +83,7 @@ Edit the existing plugin entry in `~/.config/opencode/opencode.json`. Keep your 
 {
   "plugins": [
     {
-      "package": "git+https://github.com/agentro-ir/opencode-plugin.git#v1.3.0",
+      "package": "git+https://github.com/agentro-ir/opencode-plugin.git#v1.3.1",
       "options": {
         "routing": "balanced",
         "minDiscount": 20,
@@ -101,7 +103,7 @@ Edit the existing plugin entry in `~/.config/opencode/opencode.json`. Keep your 
 | `maskSecrets` | Ask the gateway to mask recognized secrets. Always keep credentials out of prompts. |
 | `mediaMaxCostToman` | Positive whole-Toman ceiling for media endpoints supporting cost limits. Does not cap chat. |
 | `dailyLimitToman`, `monthlyLimitToman` | Positive whole-Toman caps for **new keys created by browser login**. Omitted caps are unset. |
-| `defaultModel` | Prefer this slug in release-sorted lists without changing the user’s selected model. |
+| `defaultModel` | List this chat slug first in the provider inventory. OpenCode may sort its picker independently. Your selected model stays unchanged. |
 
 When you approve browser login, the plugin sets the new key’s routing, ZDR, discount and budget preferences once. It then gives up key management access. Routing, discount, masking, ZDR and media options also apply to subsequent OpenCode requests. Only the dashboard can change an existing key’s saved limits through this workflow.
 

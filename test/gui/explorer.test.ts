@@ -32,7 +32,7 @@ const state: State = {
   },
   models: [
     { ...model, inputPrice: 124, outputPrice: 432, ttft: 189 },
-    { ...model, name: "Model Two", id: "two", ttft: 19, features: ["vision"] },
+    { ...model, name: "Model Two", id: "two", addedAt: 1794992425, ttft: 19, features: ["vision"] },
     {
       ...model,
       name: "Canvas",
@@ -165,6 +165,9 @@ test("wallet, units, switch, favorite and catalog-only media", async () => {
 test("sort by TTFT and narrow by capability", async () => {
   await mount()
   const select = document.querySelector("select")!
+  select.value = "Recently added"
+  select.dispatchEvent(new Event("change", { bubbles: true }))
+  expect(document.querySelector("article")?.textContent).toContain("Added to upstream catalog Nov 18, 2026")
   select.value = "First token"
   select.dispatchEvent(new Event("change", { bubbles: true }))
   expect(document.querySelector("article")?.textContent).toContain("Model Two")

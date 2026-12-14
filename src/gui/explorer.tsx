@@ -28,6 +28,7 @@ const price = (n: number) => (n > 0 && n < 0.01 ? "<0.01" : format.format(n))
 export const money = (n: number) => price(n) + " Toman"
 const order = {
   Catalog: () => 0,
+  "Recently added": (m: Model) => -(m.addedAt ?? 0),
   "Lowest input price": (m: Model) => m.inputPrice ?? Infinity,
   "Lowest output price": (m: Model) => m.outputPrice ?? Infinity,
   "First token": (m: Model) => m.ttft ?? Infinity,
@@ -359,6 +360,17 @@ export function Explorer(props: Props) {
                   <ChevronDown class="ar-chevron" />
                 </summary>
                 <p>{m.id}</p>
+                <Show when={m.addedAt}>
+                  {(timestamp) => (
+                    <p>
+                      Added to upstream catalog{" "}
+                      {new Date(timestamp() * 1000).toLocaleDateString("en-US", {
+                        dateStyle: "medium",
+                        timeZone: "UTC",
+                      })}
+                    </p>
+                  )}
+                </Show>
                 <Show when={m.output}>
                   <p>{format.format(m.output!)} max output tokens</p>
                 </Show>
