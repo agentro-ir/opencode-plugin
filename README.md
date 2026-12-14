@@ -22,6 +22,10 @@ Restart open clients. Run `opencode models` and look for `agentro/`. Choose a mo
 
 **Installing with a coding agent?** Give it [INSTALL.md](./INSTALL.md). Never paste your API key or sign-in URL into a chat.
 
+### Upgrade an existing install
+
+If you already installed a pinned release, change the existing AgentRo package suffix in `opencode.json` to `#v1.1.0`. Restart OpenCode and check `opencode plugin list` for exactly one AgentRo entry. Adding a different tag with `plugin add` can leave both versions active. Keep the existing connection to avoid creating another key.
+
 ## Model limits
 
 Install on the machine and account running OpenCode. Other clients using the same OpenCode provider can discover models under the same `agentro/` prefix. Remote environments have their own configurations.

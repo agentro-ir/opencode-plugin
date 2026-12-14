@@ -2,7 +2,7 @@
 
 These instructions are for coding agents and automation working with OpenCode 2.5.1.
 
-1. Confirm the target account and machine. Use the environment running OpenCode. Check `opencode --version` and `opencode plugin list`. If the plugin is installed already, avoid adding a duplicate. Preserve all unrelated settings. Report an existing manual `providers.agentro` entry before changing it.
+1. Confirm the target account and machine. Use the environment running OpenCode. Check `opencode --version` and `opencode plugin list`. If the plugin is installed already, avoid adding a duplicate. For an authorized upgrade, replace only the existing AgentRo tag with `#v1.1.0` and preserve its options and connection. Preserve all unrelated settings. Report an existing manual `providers.agentro` entry before changing it.
 2. With the user’s permission, install globally.
 
    ```sh
