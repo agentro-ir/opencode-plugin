@@ -102,7 +102,7 @@ export default Plugin.define({
         }
         if (!secret) return { auth: "disconnected" }
         const [balance, models] = await Promise.all([
-          get("/v1/me/balance?currency=USD", signal, secret),
+          get("/v1/me/balance?currency=USD&usage=7d", signal, secret),
           force || !allowed ? get("/v1/models?currency=USD", signal, secret) : undefined,
         ])
         if (models) allowed = new Set(feed.parse(models).data.map((m) => m.id))

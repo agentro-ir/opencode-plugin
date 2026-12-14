@@ -17,6 +17,7 @@ import {
   Star,
   Wallet,
 } from "lucide-solid"
+import { Usage } from "./usage"
 import { editPath, preferences } from "../settings"
 import type { Context, PanelProps, Persisted } from "@opencode/plugin/gui"
 import { createMemo, createSignal, For, Show } from "solid-js"
@@ -179,6 +180,7 @@ export function Explorer(props: Props) {
               <Show when={data().catalogError}>
                 <p role="alert">{data().catalogError}</p>
               </Show>
+              <Show when={key()?.usage}>{(days) => <Usage days={days()} daily={key()?.daily} />}</Show>
               <Show when={settings()}>
                 {(info) => (
                   <details class="ar-settings">

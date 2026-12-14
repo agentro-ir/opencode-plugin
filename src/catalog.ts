@@ -136,7 +136,19 @@ export function entries(catalog: Catalog): Entry[] {
   })
 }
 
+const usage = z
+  .array(
+    z.object({
+      date: z.iso.date(),
+      spend_toman: z.int().nonnegative(),
+      requests: z.int().nonnegative(),
+      tokens: z.int().nonnegative(),
+    }),
+  )
+  .length(7)
+  .refine((days) => days.every((day, i) => Date.parse(day.date) === Date.parse(days[0].date) + i * 86400000))
 const balance = z.object({
+  usage: usage.optional().catch(undefined),
   currency: z.literal("IRT"),
   key_id: z.int().positive().optional(),
   routing_mode: z.string().optional(),
@@ -163,6 +175,12 @@ export function wallet(value: unknown): Wallet {
     ...(b.key_id
       ? {
           keyID: b.key_id,
+          usage: b.usage?.map(({ date, spend_toman, requests, tokens }) => ({
+            date,
+            spend: spend_toman,
+            requests,
+            tokens,
+          })),
           routing: b.routing_mode,
           zdr: b.zdr_only,
           minDiscount: b.min_discount_pct,

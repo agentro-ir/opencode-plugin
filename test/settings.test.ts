@@ -41,3 +41,18 @@ test("disconnected reports cannot link to the previous account", () => {
   expect(report).not.toContain("edit=18")
   expect(report).not.toContain("2,000 Toman")
 })
+
+test("missing, incomplete or malformed usage never hides a valid balance", () => {
+  const day = { date: "2026-12-10", requests: 1, spend_toman: 3, tokens: 4 }
+  for (const usage of [
+    undefined,
+    [],
+    [day],
+    Array(7).fill(day),
+    Array(7).fill({ ...day, date: "invalid" }),
+  ]) {
+    const parsed = wallet({ ...balance, key_id: 42, usage })
+    expect(parsed.available).toBe(balance.available_toman)
+    expect(parsed.usage).toBeUndefined()
+  }
+})

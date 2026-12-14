@@ -20,7 +20,14 @@ export interface Model {
   offers?: number
   zdr?: boolean
 }
+export interface UsageDay {
+  date: string
+  spend: number
+  requests: number
+  tokens: number
+}
 export interface Wallet {
+  usage?: UsageDay[]
   keyID?: number
   routing?: string
   zdr?: boolean

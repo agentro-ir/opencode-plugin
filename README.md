@@ -4,7 +4,7 @@
   <p>Sign in once. Pick a model in OpenCode. Track your wallet in Toman.</p>
   <a href="https://github.com/agentro-ir/opencode-plugin/actions/workflows/check.yml"><img alt="Checks" src="https://github.com/agentro-ir/opencode-plugin/actions/workflows/check.yml/badge.svg"></a>
   <a href="./LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-0284c7"></a>
-  <p><a href="#install">Install</a> · <a href="./INSTALL.md">Agent instructions</a> · <a href="#model-limits">Model limits</a> · <a href="#options">Options</a> · <a href="https://agentro.ir/models">Live catalog</a></p>
+  <p><a href="#install">Install</a> · <a href="./INSTALL.md">Agent instructions</a> · <a href="#track-key-usage">Usage</a> · <a href="#model-limits">Model limits</a> · <a href="#options">Options</a> · <a href="https://agentro.ir/models">Live catalog</a></p>
   <a href="./docs/screenshots/terminal.png"><img src="./docs/screenshots/terminal.png" width="640" alt="The /agentro model picker filtered by vision, showing matching models and their discounts"></a>
 </div>
 
@@ -13,7 +13,7 @@
 Use [OpenCode](https://opencode.ai) 2.5.1 and an [AgentRo account](https://agentro.ir). The Desktop extension uses OpenCode’s experimental GUI API. Install globally from Git with the prebuilt panel.
 
 ```sh
-opencode plugin add 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.2.1'
+opencode plugin add 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.3.0'
 opencode auth login agentro --method browser
 ```
 
@@ -25,7 +25,15 @@ Restart open clients. Run `opencode models` and look for `agentro/`. Choose a mo
 
 ### Upgrade an existing install
 
-If you already installed a pinned release, change the existing AgentRo package suffix in `opencode.json` to `#v1.2.1`. Restart OpenCode and check `opencode plugin list` for exactly one AgentRo entry. Adding a different tag with `plugin add` can leave both versions active. Keep the existing connection to avoid creating another key.
+If you already installed a pinned release, change the existing AgentRo package suffix in `opencode.json` to `#v1.3.0`. Restart OpenCode and check `opencode plugin list` for exactly one AgentRo entry. Adding a different tag with `plugin add` can leave both versions active. Keep the existing connection to avoid creating another key.
+
+## Track key usage
+
+In the Desktop session panel, open **AgentRo → Key usage · 7 days**. Switch between **Spend**, **Requests** and **Tokens**, then select a bar to see the exact daily total. If the key has a daily cap, the meter always tracks today, even when you select another day.
+
+[![Seven-day usage in dark and light mode. Spend shows today’s cost against the daily cap. Tokens shows the total for a selected Friday.](./docs/screenshots/usage.png)](./docs/screenshots/usage.png)
+
+The chart covers the connected key across all clients that use it. It includes today and six previous UTC days. Requests include failures. Tokens combine input and output. Spend uses the current Toman conversion rate. Select **Refresh** for the latest figures. The screenshots use a sample account.
 
 ## Model limits
 
@@ -35,7 +43,7 @@ OpenCode supplies model IDs, context windows, maximum output tokens, input forma
 
 OpenCode estimates session costs from AgentRo’s USD rates per million input, output, cache-read and cache-write tokens. Routes, discounts and token accounting can change the final charge. Missing rates or usage may produce a zero estimate. Check [activity](https://agentro.ir/app/activity) for settled charges in Toman.
 
-The plugin requests `GET /v1/models?currency=USD` and `GET /v1/me/balance?currency=USD`. These retain the Toman fields and add `agentro.pricing.alternate` and `alternate` respectively. The wallet details show available credit in both denominations. The compact balance stays in Toman. Older responses without the extra fields still work.
+The plugin requests `GET /v1/models?currency=USD` and `GET /v1/me/balance?currency=USD&usage=7d`. These retain the Toman fields and add `agentro.pricing.alternate` and `alternate` respectively. The wallet details show available credit in both denominations. The compact balance stays in Toman. Older responses without the extra fields still work. Only the public catalog is cached on disk by the plugin.
 
 ## Find the right model
 
@@ -43,7 +51,7 @@ In Desktop, open **AgentRo** from the session panel menu. Star models to compare
 
 [![Desktop in dark and light mode. The Starred tab compares two models, and the expanded wallet shows spending limits, saved key settings and request preferences.](./docs/screenshots/desktop.png)](./docs/screenshots/desktop.png)
 
-*The screenshots use a sample account. Prices and discounts reflect the catalog at capture time.*
+*Prices and discounts reflect the catalog at capture time.*
 
 | In OpenCode | What you can do |
 | --- | --- |
@@ -73,7 +81,7 @@ Edit the existing plugin entry in `~/.config/opencode/opencode.json`. Keep your 
 {
   "plugins": [
     {
-      "package": "git+https://github.com/agentro-ir/opencode-plugin.git#v1.2.1",
+      "package": "git+https://github.com/agentro-ir/opencode-plugin.git#v1.3.0",
       "options": {
         "routing": "balanced",
         "minDiscount": 20,

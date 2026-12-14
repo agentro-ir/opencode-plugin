@@ -189,3 +189,36 @@ test("hide stale credit on failure, recover on events and disable disconnected m
   emit({ data: state })
   expect(button("Model Two").disabled).toBe(false)
 })
+
+test("usage compares UTC days, switches metrics and clears on disconnect", async () => {
+  const { emit } = await mount()
+  const usage = Array.from({ length: 7 }, (_, i) => ({
+    date: "2026-12-" + (10 + i),
+    spend: i * 20,
+    requests: i,
+    tokens: i * 100,
+  }))
+  const update = (days: typeof usage) =>
+    emit({ data: { ...state, wallet: { ...state.wallet!, daily: 100, usage: days } } })
+  expect(document.querySelector(".ar-usage")).toBeNull()
+  update(usage)
+  const chart = document.querySelector<HTMLDetailsElement>(".ar-usage")!
+  chart.open = true
+  expect(chart.querySelector(".ar-week strong")?.textContent).toBe("420 Toman")
+  expect(chart.querySelector(".ar-limit")?.textContent).toContain("120 / 100 Toman")
+  const bars = chart.querySelectorAll<HTMLButtonElement>(".ar-bars button")
+  expect(bars).toHaveLength(7)
+  bars[2].click()
+  expect(chart.querySelector(".ar-day b")?.textContent).toBe("40 Toman")
+  const switches = chart.querySelectorAll<HTMLButtonElement>(".ar-switch button")
+  switches[1].click()
+  expect(chart.querySelector(".ar-week strong")?.textContent).toBe("21 requests")
+  switches[2].click()
+  expect(chart.querySelector(".ar-day b")?.textContent).toBe("200 tokens")
+  expect(chart.querySelector(".ar-week strong")?.textContent).toBe("2,100 tokens")
+  update(usage.map((d) => ({ ...d, spend: 0, requests: 0, tokens: 0 })))
+  expect(document.body.textContent).toContain("No requests on this key")
+  expect(document.querySelector(".ar-bars")).toBeNull()
+  emit({ data: { ...state, auth: "disconnected" } })
+  expect(document.querySelector(".ar-usage")).toBeNull()
+})

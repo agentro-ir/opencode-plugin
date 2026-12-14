@@ -59,6 +59,15 @@ const state = {
     wallet: {
       type: "object",
       properties: {
+        usage: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: { date: string, spend: number, requests: number, tokens: number },
+            required: ["date", "spend", "requests", "tokens"],
+            additionalProperties: false,
+          },
+        },
         keyID: number,
         routing: string,
         zdr: { type: "boolean" },

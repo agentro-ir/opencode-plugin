@@ -4,6 +4,12 @@ import { row, metrics, balance } from "./fixture"
 import type { State } from "../src/types"
 
 test("credential switches filter inventory, stale catalogs survive and RPC/storage exclude secrets", async () => {
+  const usage = Array.from({ length: 7 }, (_, i) => ({
+    date: "2026-12-" + (10 + i),
+    spend_toman: i * 20,
+    requests: i,
+    tokens: i * 100,
+  }))
   const original = globalThis.fetch
   let credential: string | undefined
   let offline = false
@@ -66,7 +72,10 @@ test("credential switches filter inventory, stale catalogs survive and RPC/stora
       if (url.pathname.startsWith("/v1/")) expect(url.searchParams.get("currency")).toBe("USD")
       if (offline) throw Error("offline")
       if (auth === "Bearer revoked") return new Response("sensitive", { status: 401 })
-      if (url.pathname === "/v1/me/balance") return Response.json(balance)
+      if (url.pathname === "/v1/me/balance") {
+        expect(url.searchParams.get("usage")).toBe("7d")
+        return Response.json({ ...balance, key_id: 12, usage })
+      }
       if (url.pathname === "/api/models") return Response.json({ data: [metrics], meta: { last_page: 1 } })
       return Response.json({ data: auth ? [row] : [row, restricted] })
     },
@@ -80,6 +89,8 @@ test("credential switches filter inventory, stale catalogs survive and RPC/stora
     credential = "private-example"
     const state = await handlers.list()
     expect(state.wallet?.available).toBe(1200)
+    expect(state.wallet?.usage?.[6]).toEqual({ date: "2026-12-16", spend: 120, requests: 6, tokens: 600 })
+    expect(JSON.stringify(saved)).not.toContain("spend_toman")
     expect(inventory()).toEqual([row.id])
     expect(JSON.stringify({ saved, state })).not.toContain(credential)
     expect(reloads).toBeGreaterThan(0)

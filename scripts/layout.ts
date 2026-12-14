@@ -27,7 +27,7 @@ try {
  modules["@opencode/plugin/gui"]={Plugin,Store:{global:()=>[]},Style:"style",Panel:"panel",MenuItem:"menu",ComposerPill:"pill"}
  const plugin=load("plugin",${JSON.stringify(bundle)}).default
  const example={id:"model",name:"OpenAI: GPT-6.2 Astra",creator:"OpenAI",modality:"text",selectable:true,features:["tools","vision","reasoning"],parameters:[],inputPrice:162814.12,outputPrice:814069.7,context:1050000,discount:93.27,ttft:5546,tps:98.9,uptime:95.1,offers:40,cachePrice:1234}
- const state={models:Array.from({length:228},(_,i)=>({...example,id:"model-"+i,name:i===0?example.name:i===1?"DeepSeek: DeepSeek V4.1 Flash 1017":i===2?"Example".repeat(12):"Model "+i,...(i===2?{inputPrice:123456789.45,offers:0}: {})})),auth:"connected",updatedAt:"2026-12-14T11:30:00Z",wallet:{available:1450000,balance:1500000,reserved:50000,availableUSD:6.15236,keyID:22,routing:"balanced",spent:123400,limit:0,rpm:120}}
+ const state={models:Array.from({length:228},(_,i)=>({...example,id:"model-"+i,name:i===0?example.name:i===1?"DeepSeek: DeepSeek V4.1 Flash 1017":i===2?"Example".repeat(12):"Model "+i,...(i===2?{inputPrice:123456789.45,offers:0}: {})})),auth:"connected",updatedAt:"2026-12-14T11:30:00Z",wallet:{usage:[6000,13000,0,18000,8700,25000,15700].map((spend,i)=>({date:"2026-12-"+(10+i),spend,requests:spend/100,tokens:spend*10})),daily:50000,available:1450000,balance:1500000,reserved:50000,availableUSD:6.15236,keyID:22,routing:"balanced",spent:123400,limit:0,rpm:120}}
  const rpc={list:async()=>state,events:{on:(_,fn)=>{window.update=data=>fn({data:{...state,...data}});return ()=>{}}}}
  const registry={}
  solid.createRoot(()=>{
@@ -52,7 +52,7 @@ try {
       if (process.env.SHOTS) await page.screenshot({ path: `/tmp/agentro-${width}-${mode}.png` })
       for (const expanded of [true, false]) {
         const issues = await page.evaluate((expanded) => {
-          document.querySelectorAll("details").forEach((el, i) => (el.open = expanded && i < 3))
+          document.querySelectorAll("details").forEach((el, i) => (el.open = expanded && i < 4))
           const panel = document.querySelector<HTMLElement>(".ar-explorer")!
           panel.scrollTop = 0
           const bounds = (selector: string) => panel.querySelector(selector)!.getBoundingClientRect()
