@@ -1,6 +1,10 @@
 export interface Model {
   id: string
   addedAt?: number
+  usageRank?: number
+  requests24h?: number
+  intelligence?: number
+  trend?: number
   name: string
   creator: string
   modality: string

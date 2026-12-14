@@ -16,6 +16,11 @@ const row = z.object({
   created: z.int(),
   agentro: z.object({
     added_at: z.int().positive().max(8640000000000).optional().catch(undefined),
+    usage_rank: z.int().positive().nullish(),
+    requests_24h: z.int().nonnegative().nullish(),
+    active_offers: z.int().nonnegative().nullish(),
+    intelligence_index: optional,
+    trending_score: optional,
     display_name: z.string(),
     creator: z.string(),
     modality: z.string(),
@@ -46,7 +51,6 @@ const metrics = z.object({
   ttft_p50_ms: optional,
   tps_p50: optional,
   uptime_pct: optional,
-  active_offer_count: optional,
   input_price_per_1m_toman: optional,
   output_price_per_1m_toman: optional,
   cache_read_price_per_1m_toman: optional,
@@ -112,7 +116,11 @@ export function entries(catalog: Catalog): Entry[] {
       uptime: s?.uptime_pct ?? undefined,
       ttft: s?.ttft_p50_ms ?? undefined,
       tps: s?.tps_p50 ?? undefined,
-      offers: s?.active_offer_count ?? undefined,
+      offers: m.active_offers ?? undefined,
+      usageRank: m.usage_rank ?? undefined,
+      requests24h: m.requests_24h ?? undefined,
+      intelligence: m.intelligence_index ?? undefined,
+      trend: m.trending_score ?? undefined,
       ...(p.unit === "per_1m_tokens"
         ? {
             inputPrice: s?.input_price_per_1m_toman ?? p.input_toman,

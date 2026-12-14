@@ -20,7 +20,9 @@ import {
 import { Usage } from "./usage"
 import { editPath, preferences } from "../settings"
 import type { Context, PanelProps, Persisted } from "@opencode/plugin/gui"
-import { createMemo, createSignal, For, Show } from "solid-js"
+import { AgentRo } from "../rpc"
+import { marketSorts, marketFacts, highlight } from "../market"
+import { createEffect, onCleanup, createMemo, createSignal, For, Show } from "solid-js"
 import type { Model, State } from "../types"
 
 const format = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 })
@@ -28,13 +30,11 @@ const price = (n: number) => (n > 0 && n < 0.01 ? "<0.01" : format.format(n))
 export const money = (n: number) => price(n) + " Toman"
 const order = {
   Catalog: () => 0,
-  "Recently added": (m: Model) => -(m.addedAt ?? 0),
   "Lowest input price": (m: Model) => m.inputPrice ?? Infinity,
   "Lowest output price": (m: Model) => m.outputPrice ?? Infinity,
   "First token": (m: Model) => m.ttft ?? Infinity,
   Throughput: (m: Model) => -(m.tps ?? -Infinity),
   Uptime: (m: Model) => -(m.uptime ?? -Infinity),
-  Discount: (m: Model) => -(m.discount ?? -Infinity),
   Context: (m: Model) => -(m.context ?? -Infinity),
 }
 
@@ -53,7 +53,33 @@ export function Explorer(props: Props) {
   const settings = createMemo(() => (props.state && !props.error ? preferences(props.state) : undefined))
   const key = () => (!props.error && props.state?.auth === "connected" ? props.state.wallet : undefined)
   const [query, search] = createSignal("")
-  const [sort, sortBy] = createSignal<keyof typeof order>("Catalog")
+  type Sort = keyof typeof order | keyof typeof marketSorts
+  const [sort, sortBy] = createSignal<Sort>("Catalog")
+  const remote = () => marketSorts[sort() as keyof typeof marketSorts]
+  const [ranked, setRanked] = createSignal<Model[]>()
+  const [notice, setNotice] = createSignal("")
+  createEffect(() => {
+    const name = remote()
+    setRanked(undefined)
+    setNotice("")
+    if (!name || !props.state || props.error) return
+    let current = true
+    onCleanup(() => {
+      current = false
+    })
+    setNotice("Loading market order…")
+    void props.ctx.client
+      .rpc(AgentRo)
+      .sort({ sort: name })
+      .then((result) => {
+        if (!current) return
+        setRanked((result as { models: Model[] }).models)
+        setNotice("")
+      })
+      .catch(() => {
+        if (current) setNotice("Market order unavailable. Showing catalog order. Try Refresh.")
+      })
+  })
   const [filter, show] = createSignal("Chat")
   const favorite = (id: string) => props.favorites.value.includes(id)
   function toggle(id: string) {
@@ -69,17 +95,16 @@ export function Explorer(props: Props) {
 
   const models = createMemo(() => {
     const terms = query().trim().toLowerCase().split(/\s+/)
-    const rank = order[sort()]
-    return (props.state?.models ?? [])
-      .filter((m) => {
-        if (filter() === "Chat" && !m.selectable) return false
-        if (filter() === "Starred" && !favorite(m.id)) return false
-        const text = [m.id, m.name, m.creator, m.modality, ...m.features, ...m.parameters, m.zdr ? "zdr" : ""]
-          .join(" ")
-          .toLowerCase()
-        return terms.every((term) => text.includes(term))
-      })
-      .sort((a, b) => rank(a) - rank(b))
+    const rank = order[sort() as keyof typeof order]
+    const filtered = (ranked() ?? props.state?.models ?? []).filter((m) => {
+      if (filter() === "Chat" && !m.selectable) return false
+      if (filter() === "Starred" && !favorite(m.id)) return false
+      const text = [m.id, m.name, m.creator, m.modality, ...m.features, ...m.parameters, m.zdr ? "zdr" : ""]
+        .join(" ")
+        .toLowerCase()
+      return terms.every((term) => text.includes(term))
+    })
+    return remote() ? filtered : filtered.sort((a, b) => rank(a) - rank(b))
   })
   function choose(modelID: string) {
     if (!props.panel.screen.composer.setModel({ providerID: "agentro", modelID })) {
@@ -246,17 +271,22 @@ export function Explorer(props: Props) {
           <span>{models().length} models</span>
           <label class="ar-sort ar-end">
             <ListFilter />
-            <select
-              aria-label="Sort models by"
-              onChange={(e) => sortBy(e.currentTarget.value as keyof typeof order)}
-            >
-              <For each={Object.keys(order)}>{(name) => <option value={name}>{name}</option>}</For>
+            <select aria-label="Sort models by" onChange={(e) => sortBy(e.currentTarget.value as Sort)}>
+              <For each={[...Object.keys(order), ...Object.keys(marketSorts)]}>
+                {(name) => <option value={name}>{name}</option>}
+              </For>
             </select>
             <ChevronDown />
           </label>
         </div>
       </div>
       <div class="ar-results">
+        <Show when={notice()}>
+          <p role="status">{notice()}</p>
+        </Show>
+        <Show when={ranked() && remote() === "best_price"}>
+          <p>98.5% input + 1.5% output, or media starting price.</p>
+        </Show>
         <For
           each={models()}
           fallback={
@@ -289,6 +319,14 @@ export function Explorer(props: Props) {
                   <Star fill={favorite(m.id) ? "currentColor" : "none"} />
                 </button>
               </div>
+              <Show when={ranked() && highlight(m, remote())}>
+                {(value) => (
+                  <p class="ar-highlight">
+                    <Activity />
+                    {value()}
+                  </p>
+                )}
+              </Show>
               <div class="ar-line ar-meta">
                 <span>
                   {m.selectable
@@ -377,9 +415,7 @@ export function Explorer(props: Props) {
                 <Show when={m.cachePrice != null}>
                   <p>Cache read {money(m.cachePrice!)} / 1M tokens</p>
                 </Show>
-                <Show when={m.offers != null}>
-                  <p>{m.offers} active offers</p>
-                </Show>
+                <For each={Object.values(marketFacts(m)).filter(Boolean)}>{(fact) => <p>{fact}</p>}</For>
                 <p>{[...m.features, ...(m.zdr ? ["Zero data retention available"] : [])].join(" · ")}</p>
                 <button
                   onClick={() => props.open("/models/" + m.id.split("/").map(encodeURIComponent).join("/"))}

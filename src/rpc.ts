@@ -1,3 +1,4 @@
+import { marketSorts } from "./market"
 import { Rpc } from "@opencode/plugin/rpc"
 
 const string = { type: "string" } as const
@@ -14,6 +15,10 @@ const state = {
         properties: {
           id: string,
           addedAt: number,
+          usageRank: number,
+          requests24h: number,
+          trend: number,
+          intelligence: number,
           name: string,
           creator: string,
           modality: string,
@@ -96,6 +101,23 @@ const state = {
 const read = { input: empty, output: state }
 export const AgentRo = Rpc.define({
   id: "agentro",
-  methods: { list: read, refresh: read },
+  methods: {
+    list: read,
+    refresh: read,
+    sort: {
+      input: {
+        type: "object",
+        properties: { sort: { type: "string", enum: Object.values(marketSorts) } },
+        required: ["sort"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: { models: state.properties.models },
+        required: ["models"],
+        additionalProperties: false,
+      },
+    },
+  },
   events: { updated: { schema: state } },
 })

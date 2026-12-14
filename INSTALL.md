@@ -2,11 +2,11 @@
 
 These instructions are for coding agents and automation working with OpenCode 2.5.1.
 
-1. Confirm the target account and machine. Use the environment running OpenCode. Check `opencode --version` and `opencode plugin list`. If the plugin is installed already, avoid adding a duplicate. For an authorized upgrade, replace only the existing AgentRo tag with `#v1.3.1` and preserve its options and connection. Preserve all unrelated settings. Report an existing manual `providers.agentro` entry before changing it.
+1. Confirm the target account and machine. Use the environment running OpenCode. Check `opencode --version` and `opencode plugin list`. If the plugin is installed already, avoid adding a duplicate. For an authorized upgrade, replace only the existing AgentRo tag with `#v1.4.0` and preserve its options and connection. Preserve all unrelated settings. Report an existing manual `providers.agentro` entry before changing it.
 2. With the user’s permission, install globally.
 
    ```sh
-   opencode plugin add 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.3.1'
+   opencode plugin add 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.4.0'
    ```
 
 3. Check `opencode auth list`. If connected, skip login. Otherwise explain that browser approval grants key management temporarily and creates a new inference key. Let the user choose sign-in or a preconfigured key. Only start the method they authorize in an interactive terminal.

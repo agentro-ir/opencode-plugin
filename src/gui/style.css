@@ -482,3 +482,10 @@
     font-size: 10px;
   }
 }
+
+.ar-explorer p.ar-highlight {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ar-accent);
+}

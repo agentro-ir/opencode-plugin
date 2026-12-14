@@ -13,7 +13,7 @@
 Use [OpenCode](https://opencode.ai) 2.5.1 and an [AgentRo account](https://agentro.ir). The Desktop extension uses OpenCode’s experimental GUI API. Install globally from Git with the prebuilt panel.
 
 ```sh
-opencode plugin add 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.3.1'
+opencode plugin add 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.4.0'
 opencode auth login agentro --method browser
 ```
 
@@ -25,7 +25,7 @@ Restart open clients. Run `opencode models` and look for `agentro/`. Choose a mo
 
 ### Upgrade an existing install
 
-If you already installed a pinned release, change the existing AgentRo package suffix in `opencode.json` to `#v1.3.1`. Restart OpenCode and check `opencode plugin list` for exactly one AgentRo entry. Adding a different tag with `plugin add` can leave both versions active. Keep the existing connection to avoid creating another key.
+If you already installed a pinned release, change the existing AgentRo package suffix in `opencode.json` to `#v1.4.0`. Restart OpenCode and check `opencode plugin list` for exactly one AgentRo entry. Adding a different tag with `plugin add` can leave both versions active. Keep the existing connection to avoid creating another key.
 
 ## Track key usage
 
@@ -60,10 +60,22 @@ For the explorer, open **AgentRo** from the session panel menu. **Recently added
 | Desktop → session panel menu → AgentRo | Search by name, creator or features such as `vision tools`. Sort by price, context, first-token latency, speed, uptime or discount. Star favorites and click a chat model to switch. |
 | Composer → AgentRo | Check spendable credit, see the selected model, refresh or add funds. |
 | `/agentro` | Browse model details in the terminal. Scroll reports with the arrow keys or Page Down. Press Esc to close. Use `/models` to switch. |
+| `/agentro-sort` | Choose a live market ranking, search within it and open model details. |
 | `/agentro-variant` | Choose an effort level when the catalog advertises effort controls. |
 | `/agentro-key` | Compare saved key settings with OpenCode’s request preferences and open the link for this exact key. |
 | `/agentro-balance` | View available and reserved funds, key spend, caps and requests per minute. |
 | `/agentro-refresh` | Refresh the catalog, key restrictions and wallet. |
+
+### Market rankings
+
+Use the sort menu in the Desktop explorer or run `/agentro-sort` in the terminal. Both use AgentRo’s live ordering for the models your key can access. Searching and filtering preserve that order. The native model picker keeps its own ordering.
+
+- **Best price** weights input at 98.5% and output at 1.5%. Media models use their starting price.
+- **Price** sorts by media starting price or input price, falling back to output price. **Discount**, **Requests** (24 hours), **Offers** (active sellers) and **Intelligence** also support both directions.
+- **Market demand** ranks models by market spending over 24 hours. Rank 1 means highest demand in your accessible catalog. Ties share a rank. The plugin receives ranks without spending amounts.
+- **Trending**, **Recently added** and **Name A–Z** use the market trend score, upstream addition date and alphabetical order respectively.
+
+Missing values sort last in either direction. A reported zero counts as a value. Open **Details** to see available metrics. Desktop also offers local sorts for token prices, speed, uptime and context.
 
 Only streaming chat models appear as prompt choices. The provider also registers native types for embeddings, decisions, synchronous image generation, speech and transcription when supported. **All** includes browse-only entries such as video, music, image edits and realtime models. Use the [media guide](https://docs.agentro.ir/media) for those endpoints.
 
@@ -83,7 +95,7 @@ Edit the existing plugin entry in `~/.config/opencode/opencode.json`. Keep your 
 {
   "plugins": [
     {
-      "package": "git+https://github.com/agentro-ir/opencode-plugin.git#v1.3.1",
+      "package": "git+https://github.com/agentro-ir/opencode-plugin.git#v1.4.0",
       "options": {
         "routing": "balanced",
         "minDiscount": 20,

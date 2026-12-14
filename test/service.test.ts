@@ -14,7 +14,12 @@ test("credential switches filter inventory, stale catalogs survive and RPC/stora
   let credential: string | undefined
   let offline = false
   let saved: unknown
-  let handlers!: { list: () => Promise<State>; refresh: () => Promise<State> }
+  const sorts: string[] = []
+  let handlers!: {
+    sort: (input: { sort: string }) => Promise<Pick<State, "models">>
+    list: () => Promise<State>
+    refresh: () => Promise<State>
+  }
   let inventory!: () => string[]
   let updates = 0
   let reloads = 0
@@ -77,7 +82,20 @@ test("credential switches filter inventory, stale catalogs survive and RPC/stora
         return Response.json({ ...balance, key_id: 12, usage })
       }
       if (url.pathname === "/api/models") return Response.json({ data: [metrics], meta: { last_page: 1 } })
-      return Response.json({ data: auth ? [row] : [row, restricted] })
+      const sort = url.searchParams.get("sort")
+      if (sort) sorts.push(sort)
+      const scoped = {
+        ...row,
+        agentro: {
+          ...row.agentro,
+          usage_rank: 1,
+          requests_24h: 0,
+          active_offers: 0,
+          trending_score: 0,
+          intelligence_index: 37.5,
+        },
+      }
+      return Response.json({ data: auth ? [scoped] : sort ? [restricted, row] : [row, restricted] })
     },
     { preconnect: original.preconnect },
   ) as typeof fetch
@@ -86,8 +104,31 @@ test("credential switches filter inventory, stale catalogs survive and RPC/stora
     dispose = await plugin.setup(host as never)
     expect((await handlers.list()).auth).toBe("disconnected")
     expect(inventory()).toHaveLength(2)
+    expect((await handlers.sort({ sort: "name_asc" })).models.map((m) => m.id)).toEqual([
+      "restricted",
+      row.id,
+    ])
     credential = "private-example"
     const state = await handlers.list()
+    expect(state.models[0]?.usageRank).toBe(1)
+    const keys =
+      "best_price discount discount_asc recently_added trending active active_asc credits sellers sellers_asc intelligence intelligence_asc price_asc price_desc name_asc".split(
+        " ",
+      )
+    for (const sort of keys) {
+      const { models } = await handlers.sort({ sort })
+      expect(models).toHaveLength(1)
+      expect(models[0]).toMatchObject({
+        usageRank: 1,
+        requests24h: 0,
+        offers: 0,
+        trend: 0,
+        intelligence: 37.5,
+      })
+    }
+    await expect(handlers.sort({ sort: "invalid" })).rejects.toThrow()
+    expect(sorts).toEqual(["name_asc", ...keys])
+    expect(JSON.stringify(saved)).not.toContain("usage_rank")
     expect(state.wallet?.available).toBe(1200)
     expect(state.wallet?.usage?.[6]).toEqual({ date: "2026-12-16", spend: 120, requests: 6, tokens: 600 })
     expect(JSON.stringify(saved)).not.toContain("spend_toman")

@@ -1,3 +1,4 @@
+import { marketFacts, highlight, type MarketSort } from "../market"
 import type { Model, State } from "../types"
 
 const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 })
@@ -63,10 +64,9 @@ export function details(m: Model, state: State) {
     m.zdr && "Zero data retention available",
     market(m),
     m.unitPrice !== undefined && m.unit && `${toman(m.unitPrice)} per ${m.unit}`,
-    facts(
-      m.ttft !== undefined && `First token ${number.format(m.ttft)} ms`,
-      m.offers !== undefined && `Offers: ${m.offers}`,
-    ),
+    m.ttft !== undefined && `First token ${number.format(m.ttft)} ms`,
+    ...Object.values(marketFacts(m)),
+    m.addedAt && "Added " + highlight(m, "recently_added"),
     prices.length > 0 && `\nPer million tokens\n${prices.join("\n")}`,
     state.minDiscount > 0 && m.selectable && `Minimum discount requested: ${state.minDiscount}%`,
     state.catalogError && "Catalog may be stale. Try /agentro-refresh.",
@@ -80,18 +80,34 @@ export function details(m: Model, state: State) {
     .join("\n")
 }
 
-export function modelOptions(models: Model[]) {
+function sortedMetric(m: Model, sort?: MarketSort) {
+  if (sort === "discount" || sort === "discount_asc")
+    return m.discount == null ? "Not reported" : number.format(m.discount) + "% off"
+  if (sort === "price_asc" || sort === "price_desc" || sort === "best_price") {
+    if (m.unitPrice != null) return toman(m.unitPrice) + " / " + m.unit
+    const price =
+      sort === "best_price" && m.inputPrice != null && m.outputPrice != null
+        ? 0.985 * m.inputPrice + 0.015 * m.outputPrice
+        : (m.inputPrice ?? m.outputPrice)
+    return price == null ? "Not reported" : toman(price) + " / 1M"
+  }
+  return highlight(m, sort)
+}
+
+export function modelOptions(models: Model[], sort?: MarketSort) {
   return models.map((m) => ({
     title: (m.selectable ? "◇ " : "▧ ") + m.name,
     value: m.id,
 
-    description: m.selectable
-      ? m.offers === 0
-        ? "No offers"
-        : m.discount
-          ? m.discount + "% off"
-          : undefined
-      : `${m.modality} · catalog only`,
+    description:
+      sortedMetric(m, sort) ??
+      (m.selectable
+        ? m.offers === 0
+          ? "No offers"
+          : m.discount
+            ? m.discount + "% off"
+            : undefined
+        : `${m.modality} · catalog only`),
   }))
 }
 

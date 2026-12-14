@@ -105,6 +105,11 @@ test("terminal registers the native slots and commands, changes a variant and un
   const host = {
     client: {
       rpc: () => ({
+        sort: async ({ sort }: { sort: string }) => {
+          expect(sort).toBe("credits")
+          choice = chat.id
+          return { models: [{ ...chat, usageRank: 1 }] }
+        },
         list: async () => state,
         refresh: async () => ({ ...state, catalogError: "offline" }),
         events: {
@@ -147,6 +152,9 @@ test("terminal registers the native slots and commands, changes a variant and un
     expect(messages.pop()).toBe("report")
     await commands.get("agentro-key")!()
     expect(messages.pop()).toBe("report")
+    choice = "credits"
+    await commands.get("agentro-sort")!()
+    expect(messages.pop()).toBe("report")
     choice = chat.id
     await commands.get("agentro")!()
     expect(messages.pop()).toBe("report")
@@ -158,4 +166,12 @@ test("terminal registers the native slots and commands, changes a variant and un
     await cleanup?.()
   }
   expect(disposed).toBe(true)
+})
+
+test("market descriptions keep zero values and distinguish missing scores", () => {
+  expect(modelOptions([{ ...chat, discount: 0 }], "discount_asc")[0]?.description).toBe("0% off")
+  expect(modelOptions([chat], "intelligence")[0]?.description).toBe("Not reported")
+  expect(modelOptions([{ ...chat, inputPrice: 100, outputPrice: 300 }], "best_price")[0]?.description).toBe(
+    "103 Toman / 1M",
+  )
 })

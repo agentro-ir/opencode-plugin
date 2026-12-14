@@ -1,7 +1,9 @@
+import { z } from "zod"
 import { Plugin } from "@opencode/plugin"
 import { cache, entries, feed, page, wallet, type Catalog } from "./catalog"
 import { authorize } from "./oauth"
 import { inventory, options, provider } from "./provider"
+import { marketSorts } from "./market"
 import { AgentRo } from "./rpc"
 import type { State } from "./types"
 
@@ -64,8 +66,9 @@ export default Plugin.define({
     }
     // A cold, short-lived CLI process must see models on its first inventory read.
     if (!data.length) await sync()
-    let allowed: Set<string> | undefined
-    const visible = () => (allowed ? data.filter((e) => allowed!.has(e.model.id)) : data)
+    // Key-scoped ranks can differ from public ranks. Keep them out of persistent storage.
+    let scoped: Catalog["rows"] | undefined
+    const visible = () => (scoped ? entries({ ...catalog, rows: scoped }) : data)
     const source = await ctx.provider.transform((editor) => {
       if (!editor.get("agentro"))
         editor.add({ info: provider(config), models: inventory(visible(), config.defaultModel) })
@@ -85,27 +88,29 @@ export default Plugin.define({
       })
     })
 
+    async function activeSecret() {
+      const connection = await ctx.integration.connection.active("agentro")
+      const credential = connection && (await ctx.integration.connection.resolve(connection))
+      return credential?.type === "key"
+        ? credential.key
+        : credential?.type === "oauth"
+          ? credential.access
+          : undefined
+    }
     let lastSecret: string | undefined
     async function account(force: boolean): Promise<Pick<State, "auth" | "wallet" | "walletError">> {
       try {
-        const connection = await ctx.integration.connection.active("agentro")
-        const credential = connection && (await ctx.integration.connection.resolve(connection))
-        const secret =
-          credential?.type === "key"
-            ? credential.key
-            : credential?.type === "oauth"
-              ? credential.access
-              : undefined
+        const secret = await activeSecret()
         if (secret !== lastSecret) {
-          allowed = undefined
+          scoped = undefined
           lastSecret = secret
         }
         if (!secret) return { auth: "disconnected" }
         const [balance, models] = await Promise.all([
           get("/v1/me/balance?currency=USD&usage=7d", signal, secret),
-          force || !allowed ? get("/v1/models?currency=USD", signal, secret) : undefined,
+          force || !scoped ? get("/v1/models?currency=USD", signal, secret) : undefined,
         ])
-        if (models) allowed = new Set(feed.parse(models).data.map((m) => m.id))
+        if (models) scoped = feed.parse(models).data
         return { auth: "connected", wallet: wallet(balance) }
       } catch (error) {
         if (error instanceof HTTPError && error.status === 401) return { auth: "rejected" }
@@ -115,9 +120,9 @@ export default Plugin.define({
 
     async function read(force: boolean): Promise<State> {
       const refresh = force || stale()
-      const before = allowed
+      const before = scoped
       const [profile] = await Promise.all([account(refresh), refresh ? sync() : undefined])
-      if ((refresh || before !== allowed) && !signal.aborted) await ctx.provider.reload()
+      if ((refresh || before !== scoped) && !signal.aborted) await ctx.provider.reload()
       return JSON.parse(
         JSON.stringify({
           ...profile,
@@ -139,6 +144,13 @@ export default Plugin.define({
     }
     const registration = await ctx.rpc.register(AgentRo, {
       list: () => load(),
+      async sort(input) {
+        const { sort } = z.object({ sort: z.enum(Object.values(marketSorts)) }).parse(input)
+        const secret = await activeSecret()
+        const rows = feed.parse(await get("/v1/models?currency=USD&sort=" + sort, signal, secret)).data
+        if (secret !== (await activeSecret())) throw Error("Connection changed")
+        return JSON.parse(JSON.stringify({ models: entries({ ...catalog, rows }).map((e) => e.model) }))
+      },
       refresh: async () => {
         const result = await load(true)
         await registration.events.emit("updated", { ...result })

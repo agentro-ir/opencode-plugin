@@ -3,6 +3,7 @@ import { useTerminalDimensions } from "@opentui/solid"
 import { Plugin } from "@opencode/plugin/tui"
 import { createSignal, Show } from "solid-js"
 import { keyReport } from "./settings"
+import { marketSorts, type MarketSort } from "./market"
 import { AgentRo } from "./rpc"
 import type { State } from "./types"
 import { balanceReport, details, market, modelOptions, search, status } from "./tui/view"
@@ -101,21 +102,41 @@ export default Plugin.define({
       ),
     })
 
-    async function browse() {
+    async function sortedBrowse() {
+      const sort = await dialog.select({
+        title: "◇ Sort AgentRo models",
+        placeholder: "Search market sorts",
+        options: Object.entries(marketSorts).map(([label, value]) => ({ title: "◇ " + label, value })),
+      })
+      if (sort) await browse(sort)
+    }
+    async function browse(sort?: MarketSort) {
       const data = state() ?? (await read("list"))
       if (!data) return
-      if (!data.models.length) return warn("No models yet. Try /agentro-refresh.")
+      let models = data.models
+      if (sort)
+        try {
+          models = ((await client.sort({ sort })) as Pick<State, "models">).models
+        } catch {
+          return warn("Market order unavailable. Use /agentro for the cached catalog.")
+        }
+      if (!models.length) return warn("No models yet. Try /agentro-refresh.")
       const id = await dialog.select({
-        title: data.catalogError ? "◇ Cached catalog" : "◇ AgentRo models",
+        title: sort
+          ? "◇ " +
+            Object.keys(marketSorts).find((label) => marketSorts[label as keyof typeof marketSorts] === sort)
+          : data.catalogError
+            ? "◇ Cached catalog"
+            : "◇ AgentRo models",
         placeholder: "Search models or features",
-        current: active()?.id,
-        options: modelOptions(data.models),
+        current: sort ? undefined : active()?.id,
+        options: modelOptions(models, sort),
         search(query, options) {
-          const ids = search(data.models, query)
+          const ids = search(models, query)
           return options.filter((o) => ids.has(o.value))
         },
       })
-      const chosen = data.models.find((m) => m.id === id)
+      const chosen = models.find((m) => m.id === id)
       if (chosen) report("◇ Model details", chosen.name + "\n" + details(chosen, data))
     }
 
@@ -166,7 +187,8 @@ export default Plugin.define({
     ctx.keymap.layer(() => ({
       mode: "global",
       commands: [
-        { id: "agentro.models", title: "◇ Browse models", slash: { name: "agentro" }, run: browse },
+        { id: "agentro.models", title: "◇ Browse models", slash: { name: "agentro" }, run: () => browse() },
+        { id: "agentro.sort", title: "◇ Sort models", slash: { name: "agentro-sort" }, run: sortedBrowse },
         {
           id: "agentro.balance",
           title: "◈ Wallet and limits",

@@ -52,7 +52,12 @@ afterEach(() => {
 })
 
 // Evaluate the release artifact with the same shared Solid runtime as its host.
-async function mount(fail = false) {
+async function mount(
+  fail = false,
+  sort = async (_: { sort: string }): Promise<{ models: State["models"] }> => ({
+    models: [...state.models].reverse(),
+  }),
+) {
   const gui = {
     Plugin: { define: (d: unknown) => d },
     Store: { global: () => [] },
@@ -80,6 +85,7 @@ async function mount(fail = false) {
     },
   }
   const rpc = {
+    sort,
     list: async () => state,
     refresh: async () => {
       if (fail) throw Error("offline")
@@ -167,6 +173,7 @@ test("sort by TTFT and narrow by capability", async () => {
   const select = document.querySelector("select")!
   select.value = "Recently added"
   select.dispatchEvent(new Event("change", { bubbles: true }))
+  await tick()
   expect(document.querySelector("article")?.textContent).toContain("Added to upstream catalog Nov 18, 2026")
   select.value = "First token"
   select.dispatchEvent(new Event("change", { bubbles: true }))
@@ -224,4 +231,38 @@ test("usage compares UTC days, switches metrics and clears on disconnect", async
   expect(document.querySelector(".ar-bars")).toBeNull()
   emit({ data: { ...state, auth: "disconnected" } })
   expect(document.querySelector(".ar-usage")).toBeNull()
+})
+
+test("market ordering handles zero, unavailable data, late responses and failure", async () => {
+  let finish!: () => void
+  await mount(false, async ({ sort }) => {
+    if (sort === "credits")
+      await new Promise<void>((resolve) => {
+        finish = resolve
+      })
+    if (sort === "trending") throw Error("offline")
+    return {
+      models:
+        sort === "active_asc" ? [{ ...state.models[1]!, requests24h: 0 }, state.models[0]!] : state.models,
+    }
+  })
+  const select = document.querySelector("select")!
+  function change(label: string) {
+    select.value = label
+    select.dispatchEvent(new Event("change", { bubbles: true }))
+  }
+  change("Market demand")
+  change("Requests ↑")
+  await tick()
+  finish()
+  await tick()
+  expect([...document.querySelectorAll(".ar-highlight")].map((e) => e.textContent)).toEqual([
+    "0 requests · 24h",
+    "Not reported",
+  ])
+  expect(document.querySelector("article")?.textContent).toContain("Model Two")
+  change("Trending")
+  await tick()
+  expect(document.querySelector("[role=status]")?.textContent).toContain("Showing catalog order")
+  expect(document.querySelector("article")?.textContent).toContain("Model One")
 })
