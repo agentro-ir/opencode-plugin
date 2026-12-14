@@ -5,6 +5,7 @@
   <a href="https://github.com/agentro-ir/opencode-plugin/actions/workflows/check.yml"><img alt="Checks" src="https://github.com/agentro-ir/opencode-plugin/actions/workflows/check.yml/badge.svg"></a>
   <a href="./LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-0284c7"></a>
   <p><a href="#install">Install</a> · <a href="./INSTALL.md">Agent instructions</a> · <a href="#model-limits">Model limits</a> · <a href="#options">Options</a> · <a href="https://agentro.ir/models">Live catalog</a></p>
+  <a href="./docs/screenshots/terminal.png"><img src="./docs/screenshots/terminal.png" width="640" alt="The /agentro model picker filtered by vision, showing matching models and their discounts"></a>
 </div>
 
 ## Install
@@ -37,6 +38,12 @@ OpenCode estimates session costs from AgentRo’s USD rates per million input, o
 The plugin requests `GET /v1/models?currency=USD` and `GET /v1/me/balance?currency=USD`. These retain the Toman fields and add `agentro.pricing.alternate` and `alternate` respectively. The wallet details show available credit in both denominations. The compact balance stays in Toman. Older responses without the extra fields still work.
 
 ## Find the right model
+
+In Desktop, open **AgentRo** from the session panel menu. Star models to compare their prices and speed, then expand **Key settings** to see how OpenCode routes your requests.
+
+[![Desktop in dark and light mode. The Starred tab compares two models, and the expanded wallet shows spending limits, saved key settings and request preferences.](./docs/screenshots/desktop.png)](./docs/screenshots/desktop.png)
+
+*The screenshots use a sample account. Prices and discounts reflect the catalog at capture time.*
 
 | In OpenCode | What you can do |
 | --- | --- |
