@@ -112,3 +112,7 @@
 .ar-explorer article details {
   margin-top: 5px;
 }
+.ar-explorer .ar-settings b {
+  display: block;
+  margin-block: 8px 2px;
+}

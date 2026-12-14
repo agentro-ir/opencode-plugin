@@ -21,6 +21,12 @@ export interface Model {
   zdr?: boolean
 }
 export interface Wallet {
+  keyID?: number
+  routing?: string
+  zdr?: boolean
+  minDiscount?: number
+  accountZdr?: boolean
+  accountDiscount?: number
   availableUSD?: number
   available: number
   balance: number
@@ -32,6 +38,7 @@ export interface Wallet {
   rpm?: number
 }
 export interface State {
+  preferences?: import("./provider").Options
   models: Model[]
   updatedAt?: string
   catalogError?: string

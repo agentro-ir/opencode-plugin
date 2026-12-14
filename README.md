@@ -12,7 +12,7 @@
 Use [OpenCode](https://opencode.ai) 2.5.1 and an [AgentRo account](https://agentro.ir). The Desktop extension uses OpenCode’s experimental GUI API. Install globally from Git with the prebuilt panel.
 
 ```sh
-opencode plugin add 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.1.0'
+opencode plugin add 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.2.0'
 opencode auth login agentro --method browser
 ```
 
@@ -24,7 +24,7 @@ Restart open clients. Run `opencode models` and look for `agentro/`. Choose a mo
 
 ### Upgrade an existing install
 
-If you already installed a pinned release, change the existing AgentRo package suffix in `opencode.json` to `#v1.1.0`. Restart OpenCode and check `opencode plugin list` for exactly one AgentRo entry. Adding a different tag with `plugin add` can leave both versions active. Keep the existing connection to avoid creating another key.
+If you already installed a pinned release, change the existing AgentRo package suffix in `opencode.json` to `#v1.2.0`. Restart OpenCode and check `opencode plugin list` for exactly one AgentRo entry. Adding a different tag with `plugin add` can leave both versions active. Keep the existing connection to avoid creating another key.
 
 ## Model limits
 
@@ -44,12 +44,19 @@ The plugin requests `GET /v1/models?currency=USD` and `GET /v1/me/balance?curren
 | Composer → AgentRo | Check spendable credit, inspect current model performance, refresh or add funds. |
 | `/agentro` | Browse model details in the terminal. Use `/models` to switch. |
 | `/agentro-variant` | Choose an effort level when the catalog advertises effort controls. |
+| `/agentro-key` | Compare saved key settings with OpenCode’s request preferences and open the link for this exact key. |
 | `/agentro-balance` | View available and reserved funds, key spend, caps and requests per minute. |
 | `/agentro-refresh` | Refresh the catalog, key restrictions and wallet. |
 
 Only streaming chat models appear as prompt choices. The provider also registers native types for embeddings, decisions, synchronous image generation, speech and transcription when supported. **All** includes browse-only entries such as video, music, image edits and realtime models. Use the [media guide](https://docs.agentro.ir/media) for those endpoints.
 
 Prices are current catalog estimates in Toman per million tokens or per displayed media unit. Actual charges depend on routing and usage. Market metrics include median time to first token (TTFT), tokens per second and uptime. Missing metrics stay blank. The plugin caches the public catalog across restarts and refreshes it every 15 minutes while running.
+
+## Edit your connected key
+
+In Desktop, expand **Key and request settings** in the AgentRo panel. In the terminal, run `/agentro-key`. Compare **Saved on key** with **OpenCode requests** and any **New browser keys only** values. Use **Edit this key** or the terminal link to open the signed-in key editor, save your changes and run `/agentro-refresh`. The link contains only the numeric key ID. The dashboard checks ownership. If the server does not yet return a key ID, the link opens the keys list.
+
+For example, if the key has a 20% discount floor and the plugin requests 35%, the request carries 35%. Remove `minDiscount` from the plugin configuration to follow changes made in the dashboard. Account or key ZDR requirements always apply.
 
 ## Options
 
@@ -59,7 +66,7 @@ Edit the existing plugin entry in `~/.config/opencode/opencode.json`. Keep your 
 {
   "plugins": [
     {
-      "package": "git+https://github.com/agentro-ir/opencode-plugin.git#v1.1.0",
+      "package": "git+https://github.com/agentro-ir/opencode-plugin.git#v1.2.0",
       "options": {
         "routing": "balanced",
         "minDiscount": 20,
@@ -81,7 +88,7 @@ Edit the existing plugin entry in `~/.config/opencode/opencode.json`. Keep your 
 | `dailyLimitToman`, `monthlyLimitToman` | Positive whole-Toman caps for **new keys created by browser login**. Omitted caps are unset. |
 | `defaultModel` | Prefer this slug in release-sorted lists without changing the user’s selected model. |
 
-Browser-created keys also inherit the configured routing, ZDR and discount preferences at creation. Changing options does not edit existing keys. Use [API keys](https://agentro.ir/app/keys) to change restrictions or revoke access.
+When you approve browser login, the plugin sets the new key’s routing, ZDR, discount and budget preferences once. It then gives up key management access. Routing, discount, masking, ZDR and media options also apply to subsequent OpenCode requests. Only the dashboard can change an existing key’s saved limits through this workflow.
 
 ## Sign-in and privacy
 

@@ -123,6 +123,7 @@ export default Plugin.define({
           ...profile,
           models: visible().map((e) => e.model),
           minDiscount: config.minDiscount,
+          preferences: config,
           updatedAt: catalog.updatedAt || undefined,
           catalogError,
         }),

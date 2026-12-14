@@ -9,6 +9,7 @@ import {
 } from "@opencode/plugin/gui"
 import { Schema } from "effect"
 import { createEffect, createSignal, onCleanup, untrack } from "solid-js"
+import { editPath } from "./settings"
 import { AgentRo } from "./rpc"
 import type { State } from "./types"
 import { Explorer, money, metrics } from "./gui/explorer"
@@ -107,6 +108,13 @@ export default Plugin.define({
         const warning = !wallet || wallet.available <= 0 || (wallet.limit > 0 && wallet.spent >= wallet.limit)
         const rows: ComposerPillRow[] = []
         if (model) rows.push({ id: "model", label: model.name, detail: metrics(model), icon: "status" })
+        if (wallet && wallet.keyID)
+          rows.push({
+            id: "key",
+            label: "Edit this key",
+            icon: "arrow-up-right",
+            run: () => open(editPath(wallet)),
+          })
         rows.push(
           {
             id: "explore",

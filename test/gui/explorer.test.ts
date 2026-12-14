@@ -18,7 +18,18 @@ const model = {
 const state: State = {
   auth: "connected",
   minDiscount: 20,
-  wallet: { available: 4500, availableUSD: 0.123456, reserved: 500, balance: 5000, limit: 900, spent: 300 },
+  wallet: {
+    keyID: 42,
+    routing: "cheapest",
+    minDiscount: 10,
+    zdr: true,
+    available: 4500,
+    availableUSD: 0.123456,
+    reserved: 500,
+    balance: 5000,
+    limit: 900,
+    spent: 300,
+  },
   models: [
     { ...model, inputPrice: 124, outputPrice: 432, ttft: 189 },
     { ...model, name: "Model Two", id: "two", ttft: 19, features: ["vision"] },
@@ -127,6 +138,10 @@ test("wallet, units, switch, favorite and catalog-only media", async () => {
   button("All").click()
   expect(button("Canvas").disabled).toBe(true)
   expect(document.body.textContent).toContain("75 Toman / image")
+  expect(document.body.textContent).toContain("10%")
+  expect(document.body.textContent).toContain("20% (plugin)")
+  button("Edit this key ↗").click()
+  expect(calls).toContain("https://agentro.ir/app/keys?edit=42")
   button("Activity ↗").click()
   expect(calls).toContain("https://agentro.ir/app/activity")
 })

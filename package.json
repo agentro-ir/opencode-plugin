@@ -1,6 +1,6 @@
 {
   "name": "agentro-opencode-plugin",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "AgentRo provider, model explorer and wallet for OpenCode",
   "type": "module",
   "exports": {

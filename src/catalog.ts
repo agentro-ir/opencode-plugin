@@ -138,6 +138,12 @@ export function entries(catalog: Catalog): Entry[] {
 
 const balance = z.object({
   currency: z.literal("IRT"),
+  key_id: z.int().positive().optional(),
+  routing_mode: z.string().optional(),
+  zdr_only: z.boolean().optional(),
+  min_discount_pct: z.int().optional(),
+  account_zdr_only: z.boolean().optional(),
+  account_min_discount_pct: z.int().optional(),
   balance_toman: z.int(),
   alternate: z
     .object({ currency: z.literal("USD"), available: numeric })
@@ -154,6 +160,16 @@ const balance = z.object({
 export function wallet(value: unknown): Wallet {
   const b = balance.parse(value)
   return {
+    ...(b.key_id
+      ? {
+          keyID: b.key_id,
+          routing: b.routing_mode,
+          zdr: b.zdr_only,
+          minDiscount: b.min_discount_pct,
+          accountZdr: b.account_zdr_only,
+          accountDiscount: b.account_min_discount_pct,
+        }
+      : {}),
     balance: b.balance_toman,
     ...(b.alternate ? { availableUSD: b.alternate.available } : {}),
     reserved: b.reserved_toman,

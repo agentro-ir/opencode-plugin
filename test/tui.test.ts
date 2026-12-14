@@ -34,6 +34,8 @@ const state: State = {
   minDiscount: 20,
   wallet: {
     balance: 10500,
+    keyID: 42,
+    routing: "balanced",
     available: 10000,
     availableUSD: 0.123456,
     reserved: 500,
@@ -135,6 +137,8 @@ test("terminal registers the native slots and commands, changes a variant and un
     expect(slots).toEqual(["prompt.footer.status", "home.footer.status", "sidebar.content"])
     await commands.get("agentro-balance")!()
     expect(messages.pop()).toContain("10,000 Toman")
+    await commands.get("agentro-key")!()
+    expect(messages.pop()).toContain("/app/keys?edit=42")
     choice = chat.id
     await commands.get("agentro")!()
     expect(messages.pop()).toContain("/models")

@@ -1,3 +1,4 @@
+import { editPath, preferences } from "../settings"
 import type { Context, PanelProps, Persisted } from "@opencode/plugin/gui"
 import { createMemo, createSignal, For, Show } from "solid-js"
 import type { Model, State } from "../types"
@@ -37,6 +38,8 @@ interface Props {
 }
 
 export function Explorer(props: Props) {
+  const settings = createMemo(() => (props.state && !props.error ? preferences(props.state) : undefined))
+  const key = () => (!props.error && props.state?.auth === "connected" ? props.state.wallet : undefined)
   const [query, search] = createSignal("")
   const [sort, sortBy] = createSignal<keyof typeof order>("Catalog")
   const [filter, show] = createSignal("Chat")
@@ -144,8 +147,23 @@ export function Explorer(props: Props) {
               <Show when={data().catalogError}>
                 <p role="alert">{data().catalogError}</p>
               </Show>
-              <Show when={data().minDiscount > 0}>
-                <p>Minimum discount {data().minDiscount}%</p>
+              <Show when={settings()}>
+                {(info) => (
+                  <details class="ar-settings">
+                    <summary>Key and request settings</summary>
+                    <Show when={key()?.keyID}>
+                      <b>Saved on key #{key()?.keyID}</b>
+                      <For each={info().saved}>{(line) => <p>{line}</p>}</For>
+                    </Show>
+                    <b>OpenCode requests</b>
+                    <For each={info().requests}>{(line) => <p>{line}</p>}</For>
+                    <Show when={info().creation.length > 0}>
+                      <b>New browser keys only</b>
+                      <For each={info().creation}>{(line) => <p>{line}</p>}</For>
+                    </Show>
+                    <p>Refresh after editing to reload your key settings.</p>
+                  </details>
+                )}
               </Show>
             </>
           )}
@@ -153,7 +171,9 @@ export function Explorer(props: Props) {
         <div class="ar-line">
           <button onClick={() => props.open("/app/billing")}>Add funds ↗</button>
           <button onClick={() => props.open("/app/activity")}>Activity ↗</button>
-          <button onClick={() => props.open("/app/keys")}>Keys ↗</button>
+          <button onClick={() => props.open(key() ? editPath(key()!) : "/app/keys")}>
+            {key()?.keyID ? "Edit this key ↗" : "Keys ↗"}
+          </button>
         </div>
         <input
           type="search"

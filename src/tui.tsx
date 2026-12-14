@@ -1,6 +1,7 @@
 /** @jsxImportSource @opentui/solid */
 import { Plugin } from "@opencode/plugin/tui"
 import { createSignal, Show } from "solid-js"
+import { keyReport } from "./settings"
 import { AgentRo } from "./rpc"
 import type { State } from "./types"
 import { balanceReport, details, market, modelOptions, search, status } from "./tui/view"
@@ -86,6 +87,11 @@ export default Plugin.define({
       if (data) await dialog.alert({ title: "AgentRo · wallet and key limits", message: balanceReport(data) })
     }
 
+    async function keySettings() {
+      const data = await read("list")
+      if (data) await dialog.alert({ title: "AgentRo · key and request settings", message: keyReport(data) })
+    }
+
     async function refresh() {
       const data = await read("refresh")
       if (!data) return
@@ -129,6 +135,12 @@ export default Plugin.define({
           title: "AgentRo wallet and key limits",
           slash: { name: "agentro-balance" },
           run: balance,
+        },
+        {
+          id: "agentro.key",
+          title: "View and edit the connected AgentRo key",
+          slash: { name: "agentro-key" },
+          run: keySettings,
         },
         {
           id: "agentro.refresh",
