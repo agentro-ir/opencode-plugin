@@ -18,7 +18,7 @@ export function status(state?: State) {
 export function balanceReport(state: State) {
   const w = state.wallet
   if (state.auth === "disconnected" || state.auth === "rejected") {
-    return "Connect AgentRo in Settings → Providers → Connect.\nManage keys at https://agentro.ir/app/keys"
+    return "Connect AgentRo in Settings → AgentRo.\nManage keys at https://agentro.ir/app/keys"
   }
   if (state.auth !== "connected" || !w) return "Wallet unavailable. Try /agentro-refresh."
   return [
@@ -73,7 +73,7 @@ export function details(m: Model, state: State) {
     !m.selectable
       ? "\nCatalog only. Unavailable in the prompt."
       : state.auth !== "connected"
-        ? "\nConnect AgentRo in Settings → Providers."
+        ? "\nConnect AgentRo in Settings → AgentRo."
         : `\nUse /models to select this model.`,
   ]
     .filter(Boolean)

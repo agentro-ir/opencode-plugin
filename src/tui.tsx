@@ -154,7 +154,7 @@ export default Plugin.define({
       const data = await read("refresh")
       if (!data) return
       if (data.catalogError) return warn("Catalog refresh failed. Try again later.")
-      if (data.auth === "rejected") return warn("Reconnect AgentRo in Settings → Providers.")
+      if (data.auth === "rejected") return warn("Reconnect AgentRo in Settings → AgentRo.")
       if (data.walletError || data.auth === "unavailable")
         return warn("Catalog refreshed. Wallet unavailable.")
       toast.show({ title: "AgentRo", message: `Refreshed ${data.models.length} models.`, variant: "success" })

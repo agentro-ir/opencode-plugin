@@ -4,20 +4,42 @@
   <p>Sign in once. Pick a model in OpenCode. Track your wallet in Toman.</p>
   <a href="https://github.com/agentro-ir/opencode-plugin/actions/workflows/check.yml"><img alt="Checks" src="https://github.com/agentro-ir/opencode-plugin/actions/workflows/check.yml/badge.svg"></a>
   <a href="./LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-0284c7"></a>
-  <p><a href="#install">Install</a> · <a href="./INSTALL.md">Agent instructions</a> · <a href="#track-key-usage">Usage</a> · <a href="#model-limits">Model limits</a> · <a href="#options">Options</a> · <a href="https://agentro.ir/models">Live catalog</a></p>
+  <p><a href="#install">Install</a> · <a href="./INSTALL.md">Agent instructions</a> · <a href="#track-key-usage">Usage</a> · <a href="#model-limits">Model limits</a> · <a href="#options-for-opencode-2">Options</a> · <a href="https://agentro.ir/models">Live catalog</a></p>
   <a href="./docs/screenshots/terminal.png"><img src="./docs/screenshots/terminal.png" width="640" alt="The /agentro model picker filtered by vision, showing matching models and their discounts"></a>
 </div>
 
 ## Install
 
-Use [OpenCode](https://opencode.ai) 2.5.1 and an [AgentRo account](https://agentro.ir). The Desktop extension uses OpenCode’s experimental GUI API. Install globally from Git with the prebuilt panel.
+Run `opencode --version` and `opencode plugin --help` first. Choose **one** of the following paths. Use the same account and machine as the OpenCode client you want to connect.
+
+### OpenCode 1.x · `plugin <module>`
+
+Tested on 1.19.6. Use the global flag so the plugin is available outside the current project.
 
 ```sh
-opencode plugin add 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.4.0'
-opencode auth login agentro --method browser
+opencode plugin --global 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.5.0'
+opencode auth login --provider agentro --method browser
 ```
 
-Approve **key management** in the browser. The plugin uses that permission once to create a dedicated **OpenCode** key. Each successful browser login creates another key. To use an existing key with your own restrictions, choose **Settings → Providers → AgentRo → Connect** or run `opencode auth login agentro --method key` instead. Enter the key at OpenCode’s masked prompt.
+For an existing key, use `opencode auth login --provider agentro --method 'API key'`. Restart OpenCode and check `opencode models agentro`. This version supports authentication, chat models and `/agentro-login` help. The Desktop panel, wallet, market rankings and other plugin commands below require OpenCode 2.
+
+**Got “URL is invalid” or “Detected tui target”?** OpenCode 1 treats the first positional login argument as a URL. Use `--provider agentro`. If an earlier install only added a TUI entry, remove just that old AgentRo entry from the `tui.json` or `tui.jsonc` path printed by the installer. Preserve other plugins. Install the pinned version above and confirm the installer detects **server + tui**.
+
+### OpenCode 2.x · `plugin add`
+
+Tested on 2.5.1. Install the prebuilt Desktop panel and terminal plugin globally.
+
+```sh
+opencode plugin add 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.5.0'
+```
+
+Restart Desktop. Choose **Settings → AgentRo → Sign in with AgentRo**, or use the same button in the **AgentRo** session panel. The built-in Providers screen can show **Config** for a manually defined provider. The plugin’s own Settings page checks the AgentRo connection independently.
+
+For terminal sign-in, run `opencode auth login agentro --method browser`. To reuse a key, run `opencode auth login agentro --method key` and enter it at the masked prompt.
+
+### Finish connecting
+
+Approve **key management** in the browser only when you want a new dedicated **OpenCode** key. Each successful browser login creates another key. If already connected, skip login.
 
 Restart open clients. Run `opencode models` and look for `agentro/`. Choose a model with tools in `/models`. Listing models and checking the wallet do not run inference. Sending a prompt uses prepaid credit.
 
@@ -25,7 +47,7 @@ Restart open clients. Run `opencode models` and look for `agentro/`. Choose a mo
 
 ### Upgrade an existing install
 
-If you already installed a pinned release, change the existing AgentRo package suffix in `opencode.json` to `#v1.4.0`. Restart OpenCode and check `opencode plugin list` for exactly one AgentRo entry. Adding a different tag with `plugin add` can leave both versions active. Keep the existing connection to avoid creating another key.
+On OpenCode 1, update the existing AgentRo entries in both the OpenCode and TUI config files to the same tag. On OpenCode 2, change the existing AgentRo package suffix in `opencode.json` to `#v1.5.0`. Restart OpenCode and check `opencode plugin list` for exactly one AgentRo entry. Adding a different tag with `plugin add` can leave both versions active. Keep the existing connection to avoid creating another key.
 
 ## Track key usage
 
@@ -87,7 +109,7 @@ In Desktop, expand **Key settings** in the AgentRo panel. In the terminal, run `
 
 For example, if the key has a 20% discount floor and the plugin requests 35%, the request carries 35%. Remove `minDiscount` from the plugin configuration to follow changes made in the dashboard. Account or key ZDR requirements always apply.
 
-## Options
+## Options for OpenCode 2
 
 Edit the existing plugin entry in `~/.config/opencode/opencode.json`. Keep your other plugins. All settings are optional.
 
@@ -95,7 +117,7 @@ Edit the existing plugin entry in `~/.config/opencode/opencode.json`. Keep your 
 {
   "plugins": [
     {
-      "package": "git+https://github.com/agentro-ir/opencode-plugin.git#v1.4.0",
+      "package": "git+https://github.com/agentro-ir/opencode-plugin.git#v1.5.0",
       "options": {
         "routing": "balanced",
         "minDiscount": 20,

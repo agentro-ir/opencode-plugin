@@ -39,6 +39,7 @@ const order = {
 }
 
 interface Props {
+  login: () => import("solid-js").JSX.Element
   panel: PanelProps
   ctx: Context
   favorites: Persisted<readonly string[], readonly string[]>
@@ -145,10 +146,10 @@ export function Explorer(props: Props) {
           {(data) => (
             <>
               <Show when={data().auth === "disconnected" || data().auth === "rejected"}>
-                <p role="alert">
-                  {data().auth === "rejected" && "Credential rejected. "}Connect AgentRo in Settings →
-                  Providers.
-                </p>
+                <Show when={data().auth === "rejected"}>
+                  <p role="alert">Credential rejected. Sign in again.</p>
+                </Show>
+                <props.login />
               </Show>
               <Show when={key()}>
                 {(w) => (

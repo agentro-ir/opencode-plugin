@@ -61,6 +61,7 @@ async function mount(
   const gui = {
     Plugin: { define: (d: unknown) => d },
     Store: { global: () => [] },
+    SettingsPage: "settings",
     Panel: "panel",
     ComposerPill: "pill",
     Style: "style",
@@ -103,7 +104,35 @@ async function mount(
     exports.default.setup({
       id: "agentro",
       signal: new AbortController().signal,
-      client: { rpc: () => rpc },
+      client: {
+        rpc: () => rpc,
+        integration: {
+          oauth: {
+            connect: async (input: unknown) => {
+              calls.push(input)
+              return {
+                data: {
+                  mode: "auto",
+                  url: "https://agentro.ir/oauth/authorize?test",
+                  attemptID: "test",
+                  time: { expires: Date.now() + 5000 },
+                },
+              }
+            },
+            status: async (input: unknown) => {
+              calls.push(input)
+              return { data: { status: fail ? "failed" : "complete" } }
+            },
+            cancel: async () => calls.push("cancel"),
+          },
+        },
+      },
+      ui: {
+        SettingsLayout: (p: any) => p.children,
+        SettingsSection: (p: any) => p.children,
+        SettingsRow: (p: any) => p.children,
+        Button: (p: any) => p.children,
+      },
       stores: {
         favorites: {
           get value() {
@@ -128,6 +157,7 @@ async function mount(
     [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === label)!
   return {
     button,
+    settings: registry.settings,
     calls,
     emit,
     pill: (modelID?: string) =>
@@ -195,7 +225,7 @@ test("hide stale credit on failure, recover on events and disable disconnected m
   expect(document.body.textContent).toContain("Credential rejected")
   expect(button("Model Two").disabled).toBe(true)
   emit({ data: { ...state, auth: "disconnected", wallet: undefined } })
-  expect(pill()).toBeUndefined()
+  expect(pill().rows[0].label).toBe("Sign in with AgentRo")
   emit({ data: state })
   expect(button("Model Two").disabled).toBe(false)
 })
@@ -265,4 +295,41 @@ test("market ordering handles zero, unavailable data, late responses and failure
   await tick()
   expect(document.querySelector("[role=status]")?.textContent).toContain("Showing catalog order")
   expect(document.querySelector("article")?.textContent).toContain("Model One")
+})
+
+test("Settings and explorer use the same native browser sign-in and refresh", async () => {
+  const { emit, button, settings, calls } = await mount()
+  emit({ data: { ...state, auth: "disconnected", wallet: undefined } })
+  expect(settings.title).toBe("AgentRo")
+  solid.createRoot((dispose: () => void) => {
+    cleanup.push(dispose)
+    cleanup.push(load("solid-js/web").render(() => settings.render({}), document.body))
+  })
+  expect(document.querySelectorAll(".ar-login button")).toHaveLength(2)
+  button("Sign in with AgentRo").click()
+  await tick()
+  expect(calls).toContainEqual({ integrationID: "agentro", methodID: "browser" })
+  expect(calls).toContain("https://agentro.ir/oauth/authorize?test")
+  expect(calls).toContainEqual({ integrationID: "agentro", attemptID: "test" })
+  expect(document.querySelector(".ar-login")).toBeNull()
+})
+test("failed browser sign-in is recoverable and does not display the sign-in URL", async () => {
+  const { emit, button } = await mount(true)
+  emit({ data: { ...state, auth: "rejected", wallet: undefined } })
+  button("Sign in with AgentRo").click()
+  await tick()
+  expect(document.body.textContent).toContain("Sign-in did not finish")
+  expect(document.body.textContent).not.toContain("authorize?")
+  expect(button("Sign in with AgentRo")).toBeDefined()
+})
+
+test("cancel while the browser is starting prevents opening the URL", async () => {
+  const { emit, button, calls } = await mount()
+  emit({ data: { ...state, auth: "disconnected", wallet: undefined } })
+  button("Sign in with AgentRo").click()
+  button("Cancel sign-in").click()
+  await tick()
+  expect(calls).toContain("cancel")
+  expect(calls).not.toContain("https://agentro.ir/oauth/authorize?test")
+  expect(button("Sign in with AgentRo")).toBeDefined()
 })

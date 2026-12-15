@@ -60,6 +60,6 @@ export function keyReport(state: State) {
     ...requests,
     ...(creation.length ? ["", "New browser keys only", ...creation] : []),
     "",
-    w ? "Edit and run /agentro-refresh" : "Connect AgentRo in Settings → Providers.",
+    w ? "Edit and run /agentro-refresh" : "Connect AgentRo in Settings → AgentRo.",
   ].join("\n")
 }
