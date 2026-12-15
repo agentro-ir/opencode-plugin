@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, agentro-ir]
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
     steps:
