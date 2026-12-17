@@ -19,7 +19,7 @@ Run `opencode --version` and `opencode plugin --help` first. Choose **one** of t
 Tested on 1.19.6. Use the global flag so the plugin is available outside the current project.
 
 ```sh
-opencode plugin --global 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.8.0'
+opencode plugin --global 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.8.1'
 opencode auth login --provider agentro --method browser
 ```
 
@@ -32,7 +32,7 @@ For an existing key, use `opencode auth login --provider agentro --method 'API k
 Tested on 2.6.1. Install the prebuilt Desktop panel and terminal plugin globally.
 
 ```sh
-opencode plugin add 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.8.0'
+opencode plugin add 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.8.1'
 ```
 
 Restart Desktop. Review the AgentRo package source and select **Enable**. Its only requested capability is `server-write`, used for plugin RPC including wallet refresh and sign-in. Choose **Settings → AgentRo → Sign in with AgentRo**, or use the same button in the **AgentRo** session panel. The built-in Providers screen can show **Config** for a manually defined provider. The plugin’s own Settings page checks the AgentRo connection independently.
@@ -53,7 +53,7 @@ Restart open clients. Run `opencode models` and look for `agentro/`. Choose a mo
 2. Back up your config. On OpenCode 2, find the existing AgentRo package in `~/.config/opencode/opencode.json` or the project config. On OpenCode 1, update both `opencode.json` and `tui.json`. Replace only the Git tag, keeping all options and credentials. Running the install command again can create duplicates.
 
    ```text
-   git+https://github.com/agentro-ir/opencode-plugin.git#v1.8.0
+   git+https://github.com/agentro-ir/opencode-plugin.git#v1.8.1
    ```
 
 3. Restart open clients. If prompted, review the source and enable AgentRo. Check `opencode auth list` and look for `agentro/` in `opencode models`. A connected account needs no new login.
@@ -83,9 +83,10 @@ You can also ask directly in chat.
 
 **Review each charge.** Listing models makes no image request. A native form shows the model, shape, prompt, source if any, destination and estimated Toman price or variable token rates. Only **Approve one paid image** submits the image request. Each approval expires after three minutes. Regular chat usage may still be billed.
 
+- AgentRo images use `agentro_image`. The plugin excludes them from OpenCode’s built-in `generate_image` and blocks that route for the `agentro/` provider even when `imageTools` is off. Other providers keep their existing behavior. The form is a client-side check. Only give trusted software access to your OpenCode server and credentials.
 - The displayed price is a starting estimate. The final charge can be higher. Token-priced models have no fixed total. Setting `mediaMaxCostToman` blocks these renders because synchronous images cannot guarantee that ceiling.
-- Edits upload a local PNG, JPEG or WebP of up to 5 MiB to AgentRo with your prompt. Use a relative path inside the session workspace. Hidden paths and links are excluded. Results up to 24 MiB are saved in that workspace with a unique suffix. Originals are preserved.
-- Check **Wallet → Activity** if the operation stops after submission. A render can still be billed. The plugin never automatically resubmits it.
+- Edits upload a local PNG, JPEG or WebP of up to 5 MiB to AgentRo with your prompt. Use a relative path inside the session workspace. Hidden paths and links are excluded. Results up to 24 MiB are saved in that workspace with a unique suffix. Originals are preserved. If the workspace write fails, the plugin tries a private temporary directory. Move a recovery file to permanent storage before system cleanup.
+- Check **Wallet → Activity** if the operation stops after submission. A render can still be billed. The plugin retries transient download failures only. It never automatically resubmits a render.
 - The tool uses the connected AgentRo key. It requires no additional MCP grant. Use `"imageTools": false` to remove it. Paid calls are unavailable to unattended automations, Code Mode and child sessions.
 
 ## Track key usage
@@ -137,7 +138,7 @@ Missing values sort last in either direction. A reported zero counts as a value.
 
 Image models with Playground support have an **Image Playground** link in Details. Opening it does not submit a generation. Models with no explicit generation endpoint stay browse-only. Details include available cache-write prices, media operations, clip lengths and resolution or duration prices.
 
-Only streaming chat models appear as prompt choices. The provider also registers native types for embeddings, decisions, synchronous image generation, speech and transcription when supported. **All** includes browse-only entries such as video, music and realtime models. Use the [media guide](https://docs.agentro.ir/media) for those endpoints.
+Only streaming chat models appear as prompt choices. The provider also registers native types for embeddings, decisions, speech and transcription when supported. **All** includes browse-only entries such as video, music and realtime models. Use the [media guide](https://docs.agentro.ir/media) for those endpoints.
 
 Prices are current catalog estimates in Toman per million tokens or per displayed media unit. Actual charges depend on routing and usage. Market metrics include median time to first token (TTFT), tokens per second and uptime. Missing metrics stay blank. The plugin caches the public catalog across restarts and refreshes it every 15 minutes while running.
 
@@ -159,7 +160,7 @@ Edit the existing plugin entry in `~/.config/opencode/opencode.json`. Keep your 
 {
   "plugins": [
     {
-      "package": "git+https://github.com/agentro-ir/opencode-plugin.git#v1.8.0",
+      "package": "git+https://github.com/agentro-ir/opencode-plugin.git#v1.8.1",
       "options": {
         "routing": "balanced",
         "minDiscount": 20,

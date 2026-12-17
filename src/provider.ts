@@ -28,8 +28,9 @@ export function provider(o: Options): Provider.Info {
 
 export function inventory(entries: Entry[], preferred?: string): Model.Info[] {
   const rank = (e: Entry) => Number(e.model.selectable && e.model.id === preferred)
+  // Native image jobs run outside the plugin's price review and per-image consent.
   return entries
-    .filter((e) => e.type)
+    .filter((e) => e.type && e.type !== "image")
     .sort((a, b) => rank(b) - rank(a))
     .map(({ model: m, type, inputs, outputs, rates }) => {
       const modelID = Model.ID.make(m.id)

@@ -1,4 +1,4 @@
-import { imageTool } from "./images"
+import { guardImageGeneration, imageTool } from "./images"
 import { publicNotices } from "./notices"
 import { Mcp } from "@opencode/schema/mcp"
 import { z } from "zod"
@@ -215,6 +215,7 @@ export default Plugin.define({
       },
     })
     const update = async () => registration.events.emit("updated", { ...(await load()) })
+    const guard = await ctx.permission.hook("evaluate", guardImageGeneration)
     const tool = imageTool(ctx, { secret: activeSecret, get, refresh: update, signal, config })
     const images =
       config.imageTools !== false && ctx.tool && ctx.session?.form
@@ -244,6 +245,7 @@ export default Plugin.define({
         source.dispose(),
         mcp?.dispose(),
         images?.dispose(),
+        guard.dispose(),
       ])
     }
   },

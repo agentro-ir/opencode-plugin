@@ -49,6 +49,12 @@ test("credential switches filter inventory, stale catalogs survive and RPC/stora
         return registration
       },
     },
+    permission: {
+      hook: async (name: string) => {
+        expect(name).toBe("evaluate")
+        return registration
+      },
+    },
     storage: {
       get: async () => undefined,
       set: async (_: string, v: unknown) => {

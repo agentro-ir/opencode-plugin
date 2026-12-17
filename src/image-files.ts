@@ -1,5 +1,7 @@
 import { constants } from "node:fs"
-import { access, open, realpath, stat } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { setTimeout as delay } from "node:timers/promises"
+import { access, mkdtemp, open, realpath, stat } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import { randomUUID } from "node:crypto"
 
@@ -99,16 +101,43 @@ export async function resultImage(response: Response, secret: string, signal: Ab
     )
       throw Error()
     // Rebuild the URL so the key only goes to the configured gateway.
-    const result = await fetch("https://agentro.ir" + url.pathname, {
-      headers: { Authorization: "Bearer " + secret },
-      redirect: "error",
-      signal,
-    })
-    if (!result.ok) throw Error()
-    bytes = await bounded(result, outputLimit)
+    bytes = await download(url.pathname, secret, signal)
   }
   if (bytes.length > outputLimit) throw Error()
   return { bytes, ext: format(bytes) }
+}
+
+// A hosted result is already rendered. Only its read-only download is safe to repeat.
+async function download(path: string, secret: string, signal: AbortSignal) {
+  for (let attempt = 0; ; attempt++) {
+    signal.throwIfAborted()
+    let result: Response | undefined
+    try {
+      result = await fetch("https://agentro.ir" + path, {
+        method: "GET",
+        headers: { Authorization: "Bearer " + secret },
+        redirect: "error",
+        signal,
+      })
+      if (result.ok) return await bounded(result, outputLimit)
+      await result.body?.cancel()
+    } catch {
+      if (result || attempt >= 2) throw Error()
+    }
+    if (attempt >= 2 || (result && result.status < 500 && result.status !== 408 && result.status !== 429))
+      throw Error()
+    await delay(350 * 2 ** attempt, undefined, { signal })
+  }
+}
+type Image = Awaited<ReturnType<typeof resultImage>>
+async function writeImage(file: string, image: Image) {
+  const handle = await open(file, "wx", 0o600)
+  try {
+    await handle.writeFile(image.bytes)
+  } finally {
+    await handle.close()
+  }
+  return file
 }
 
 export async function destination(directory: string, name: string) {
@@ -121,18 +150,17 @@ export async function destination(directory: string, name: string) {
   return {
     root,
     stem,
-    async save(image: Awaited<ReturnType<typeof resultImage>>) {
-      const current = await stat(root)
-      if (current.ino !== info.ino || current.dev !== info.dev || (await realpath(root)) !== root)
-        throw Error()
-      const file = join(root, stem + "." + image.ext)
-      const handle = await open(file, "wx", 0o600)
+    async save(image: Image) {
+      const name = stem + "." + image.ext
       try {
-        await handle.writeFile(image.bytes)
-      } finally {
-        await handle.close()
+        const current = await stat(root)
+        if (current.ino !== info.ino || current.dev !== info.dev || (await realpath(root)) !== root)
+          throw Error()
+        return { file: await writeImage(join(root, name), image), temporary: false }
+      } catch {
+        const recovery = await mkdtemp(join(tmpdir(), "agentro-image-"))
+        return { file: await writeImage(join(recovery, name), image), temporary: true }
       }
-      return file
     },
   }
 }

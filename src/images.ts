@@ -1,3 +1,4 @@
+import type { PermissionEvaluation } from "@opencode/plugin/promise/permission"
 import { setTimeout as delay } from "node:timers/promises"
 import { join } from "node:path"
 import type * as Tool from "@opencode/plugin/promise/tool"
@@ -8,6 +9,14 @@ import { randomUUID } from "node:crypto"
 import { destination, resultImage, sourceImage } from "./image-files"
 import { requestHeaders, type Options } from "./provider"
 import type { Model } from "./types"
+
+// Also cover a manually configured AgentRo image model, even with imageTools disabled.
+export function guardImageGeneration(event: PermissionEvaluation) {
+  if (event.action !== "generate_image" || !event.resources.some((id) => id.startsWith("agentro/"))) return
+  if (event.effect === "deny") return
+  event.effect = "deny"
+  event.message = "AgentRo images require a price review. Use agentro_image if enabled."
+}
 
 const input = z.strictObject({
   action: z.enum(["list", "generate", "edit"]),
@@ -236,7 +245,9 @@ export function imageTool(host: Host, services: Services): Tool.Info<typeof inpu
             .filter(Boolean)
             .join(" · "),
           source && "Upload to AgentRo: " + literal(source),
-          "Save new file: " + literal(output) + " (format detected)",
+          "Save new file: " +
+            literal(output) +
+            " (format detected). If saving fails, use a private temporary folder.",
           "Prompt sent to AgentRo: " + literal(prompt!),
         ]
           .filter(Boolean)
@@ -289,6 +300,12 @@ export function imageTool(host: Host, services: Services): Tool.Info<typeof inpu
         ]
           .filter(Boolean)
           .join(" · ")
+        if (response.status === 402 && !cost) {
+          return {
+            content:
+              "HTTP 402 · Insufficient credit for the required reservation, which may exceed the estimate. No image submitted for rendering. Check your wallet before trying again.",
+          }
+        }
         if (!response.ok) {
           receipt = "HTTP " + response.status + " · " + receipt
           throw Error()
@@ -298,8 +315,18 @@ export function imageTool(host: Host, services: Services): Tool.Info<typeof inpu
           secret,
           AbortSignal.any([signal, AbortSignal.timeout(30000)]),
         )
-        const file = await target.save(result)
-        return { content: "Saved " + file + " · " + model + " · " + receipt }
+        const { file, temporary } = await target.save(result)
+        return {
+          content:
+            (temporary
+              ? "Workspace save failed. Move this temporary recovery file before cleanup: "
+              : "Saved ") +
+            file +
+            " · " +
+            model +
+            " · " +
+            receipt,
+        }
       } catch (error) {
         if (denied) throw error
         return {

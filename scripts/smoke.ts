@@ -56,7 +56,7 @@ const server = Bun.serve({
         const invoke =
           probe &&
           body.stream &&
-          body.tools?.some((t: any) => t.function?.name === "agentro_image") &&
+          (probe === "builtin" || body.tools?.some((t: any) => t.function?.name === "agentro_image")) &&
           !body.messages.some((m: any) => m.role === "tool")
         const chunk = {
           id: "test",
@@ -75,8 +75,12 @@ const server = Bun.serve({
                         id: "call_1",
                         type: "function",
                         function: {
-                          name: "agentro_image",
-                          arguments: JSON.stringify({ action: probe, model: "canvas", prompt: "A garden" }),
+                          name: probe === "builtin" ? "generate_image" : "agentro_image",
+                          arguments: JSON.stringify(
+                            probe === "builtin"
+                              ? { model: "agentro/canvas", prompt: "A garden" }
+                              : { action: probe, model: "canvas", prompt: "A garden" },
+                          ),
                         },
                       },
                     ],
@@ -209,6 +213,22 @@ try {
   probe = "generate"
   const declined = await run(args)
   assert.match(declined, /AgentRo · Generate image/)
+  probe = "builtin"
+  const builtin = await run(args)
+  assert.match(builtin, /agentro\/canvas.*not an available image model/)
+  assert.doesNotMatch(builtin, /Image job .* started/i)
+  // Simulate a second integration advertising the same provider ID, with the custom tool disabled.
+  const path = join(plugin, "src", "provider.ts")
+  const source = await Bun.file(path).text()
+  assert(source.includes('e.type !== "image"'))
+  await Bun.write(path, source.replace('e.type !== "image"', "true"))
+  await Bun.write(
+    root + "/config/opencode/opencode.json",
+    JSON.stringify({ plugins: [{ package: plugin, options: { imageTools: false } }] }),
+  )
+  const guarded = await run(args)
+  assert.match(guarded, /AgentRo images require a price review/)
+  assert.doesNotMatch(guarded, /Image job .* started/i)
   assert.equal(renders, 0)
   console.log("image discovery and unattended refusal passed")
 } finally {

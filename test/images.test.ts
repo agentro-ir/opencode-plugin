@@ -9,8 +9,8 @@ import {
   writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
-import { imageTool } from "../src/images"
+import { dirname, join } from "node:path"
+import { guardImageGeneration, imageTool } from "../src/images"
 import { options } from "../src/options"
 import { imageRow, pixel } from "./image-fixture"
 import { balance } from "./fixture"
@@ -283,6 +283,49 @@ test("redacts upstream errors and reports status without retrying", async () => 
   state.reply = () => new Response("fake-key", { status: 402 })
   const result = await run()
   expect(result).toContain("HTTP 402")
+  expect(result).toContain("No image submitted")
   expect(result).not.toContain("fake-key")
   expect(state.requests).toHaveLength(1)
+})
+test("the built-in guard respects other providers, actions and existing denials", () => {
+  const event: any = { action: "generate_image", resources: ["other/canvas"], effect: "allow" }
+  guardImageGeneration(event)
+  expect(event.effect).toBe("allow")
+  event.resources = ["agentro/canvas#fast"]
+  event.action = "agentro_image"
+  guardImageGeneration(event)
+  expect(event.effect).toBe("allow")
+  event.action = "generate_image"
+  guardImageGeneration(event)
+  expect(event.effect).toBe("deny")
+  event.message = "policy"
+  guardImageGeneration(event)
+  expect(event.message).toBe("policy")
+})
+test("a disappearing workspace leaves a private recovery copy", async () => {
+  const { state, root, run } = fixture()
+  state.decision = "approve"
+  const reply = state.reply
+  state.reply = () => {
+    rmSync(root, { recursive: true })
+    return reply()
+  }
+  const result = await run()
+  const path = result.match(/temporary recovery file before cleanup: (.*?) ·/)?.[1]
+  if (!path) throw Error(result)
+  dirs.push(dirname(path))
+  expect(readFileSync(path).toString("base64")).toBe(pixel)
+  expect(state.requests).toHaveLength(1)
+})
+test("a transient artifact failure retries only the download", async () => {
+  const { state, run } = fixture()
+  state.decision = "approve"
+  state.reply = () =>
+    state.requests.length === 1
+      ? Response.json({ data: [{ url: "/v1/media/artifacts/00000000-0000-0000-0000-000000000000/0" }] })
+      : state.requests.length === 2
+        ? new Response(null, { status: 503 })
+        : new Response(Buffer.from(pixel, "base64"))
+  expect(await run()).toContain("Saved")
+  expect(state.requests.map((r) => r.init.method)).toEqual(["POST", "GET", "GET"])
 })

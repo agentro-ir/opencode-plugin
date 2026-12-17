@@ -8,6 +8,8 @@ export function imageRow(edit = false) {
     agentro: {
       ...row.agentro,
       modality: "image",
+      input_modalities: ["text"],
+      output_modalities: ["image"],
       operations: [edit ? "edit" : "generate"],
       display_name: "Canvas",
       pricing: { ...row.agentro.pricing, unit: "per_image" },

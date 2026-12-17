@@ -120,7 +120,8 @@ test("token images require an explicit generation route and keep token pricing",
     cacheWritePrice: 24,
   })
   expect(items.map((i) => i.type)).toEqual([undefined, undefined, "image"])
-  expect(inventory(items)).toHaveLength(1)
+  expect(inventory(items)).toEqual([])
+  expect(items[2].model.imageAction).toBe("generate")
 })
 test("media tiers keep clip and resolution prices separate from chat", () => {
   const endpoint = "/v1/video/generations"
