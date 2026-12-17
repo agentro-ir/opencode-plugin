@@ -19,7 +19,10 @@ export const marketSorts = {
 } as const
 export type MarketSort = (typeof marketSorts)[keyof typeof marketSorts]
 
-const format = new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 })
+const format =
+  typeof Intl === "undefined"
+    ? { format: (v: number) => String(v) }
+    : new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 })
 export function marketFacts(m: Model) {
   return {
     credits: m.usageRank == null ? undefined : "Demand #" + format.format(m.usageRank),
@@ -62,4 +65,14 @@ export function mediaFacts(m: Model) {
     ...(m.tiers ?? []).map((t) => t.label + " · " + format.format(t.price) + " Toman / " + t.unit),
     m.cacheHit != null && "Cache hit rate · " + format.format(m.cacheHit) + "%",
   ].filter(Boolean)
+}
+
+export const order = {
+  Catalog: () => 0,
+  "Lowest input price": (m: Model) => m.inputPrice ?? Infinity,
+  "Lowest output price": (m: Model) => m.outputPrice ?? Infinity,
+  "First token": (m: Model) => m.ttft ?? Infinity,
+  Throughput: (m: Model) => -(m.tps ?? -Infinity),
+  Uptime: (m: Model) => -(m.uptime ?? -Infinity),
+  Context: (m: Model) => -(m.context ?? -Infinity),
 }

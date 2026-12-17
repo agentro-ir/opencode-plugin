@@ -4,8 +4,10 @@
   <p>Sign in once. Pick a model in OpenCode. Track your wallet in Toman.</p>
   <a href="https://github.com/agentro-ir/opencode-plugin/actions/workflows/check.yml"><img alt="Checks" src="https://github.com/agentro-ir/opencode-plugin/actions/workflows/check.yml/badge.svg"></a>
   <a href="./LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-0284c7"></a>
-  <p><a href="#install">Install</a> · <a href="./INSTALL.md">Agent instructions</a> · <a href="#track-key-usage">Usage</a> · <a href="#model-limits">Model limits</a> · <a href="#options-for-opencode-2">Options</a> · <a href="https://agentro.ir/models">Live catalog</a></p>
-  <a href="./docs/screenshots/terminal.png"><img src="./docs/screenshots/terminal.png" width="640" alt="The /agentro model picker filtered by vision, showing matching models and their discounts"></a>
+  <p><a href="#install">Install</a> · <a href="#update">Update</a> · <a href="#gallery">Gallery</a> · <a href="./INSTALL.md">Agent instructions</a> · <a href="#track-key-usage">Usage</a> · <a href="#model-limits">Model limits</a> · <a href="#options-for-opencode-2">Options</a> · <a href="https://agentro.ir/models">Live catalog</a></p>
+  <a href="./docs/screenshots/details.png"><img src="./docs/screenshots/details.png" width="47%" alt="Model performance, uptime, cache hits and discount history"></a>
+  <a href="./docs/screenshots/usage.png"><img src="./docs/screenshots/usage.png" width="47%" alt="Seven days of spending, today’s cap and wallet controls"></a>
+  <p>OpenCode Desktop 2.6.1 · Sample wallet data · Click any screenshot to enlarge</p>
 </div>
 
 ## Install
@@ -17,7 +19,7 @@ Run `opencode --version` and `opencode plugin --help` first. Choose **one** of t
 Tested on 1.19.6. Use the global flag so the plugin is available outside the current project.
 
 ```sh
-opencode plugin --global 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.6.0'
+opencode plugin --global 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.7.0'
 opencode auth login --provider agentro --method browser
 ```
 
@@ -30,10 +32,10 @@ For an existing key, use `opencode auth login --provider agentro --method 'API k
 Tested on 2.6.1. Install the prebuilt Desktop panel and terminal plugin globally.
 
 ```sh
-opencode plugin add 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.6.0'
+opencode plugin add 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.7.0'
 ```
 
-Restart Desktop. Choose **Settings → AgentRo → Sign in with AgentRo**, or use the same button in the **AgentRo** session panel. The built-in Providers screen can show **Config** for a manually defined provider. The plugin’s own Settings page checks the AgentRo connection independently.
+Restart Desktop. Review the AgentRo package source and select **Enable**. Its only requested capability is `server-write`, used for plugin RPC including wallet refresh and sign-in. Choose **Settings → AgentRo → Sign in with AgentRo**, or use the same button in the **AgentRo** session panel. The built-in Providers screen can show **Config** for a manually defined provider. The plugin’s own Settings page checks the AgentRo connection independently.
 
 For terminal sign-in, run `opencode auth login agentro --method browser`. To reuse a key, run `opencode auth login agentro --method key` and enter it at the masked prompt.
 
@@ -45,15 +47,31 @@ Restart open clients. Run `opencode models` and look for `agentro/`. Choose a mo
 
 **Installing with a coding agent?** Give it [INSTALL.md](./INSTALL.md). Never paste your API key or sign-in URL into a chat.
 
-### Upgrade an existing install
+## Update
 
-On OpenCode 1, update the existing AgentRo entries in both the OpenCode and TUI config files to the same tag. On OpenCode 2, change the existing AgentRo package suffix in `opencode.json` to `#v1.6.0`. Restart OpenCode and check `opencode plugin list` for exactly one AgentRo entry. Adding a different tag with `plugin add` can leave both versions active. Keep the existing connection to avoid creating another key.
+1. Check the version in Desktop as well as `opencode --version`. The native panel targets Desktop **2.6.1**. If you stay on Desktop 2.5.1, keep [v1.6.0](https://github.com/agentro-ir/opencode-plugin/releases/tag/v1.6.0) for its older panel.
+2. Back up your config. On OpenCode 2, find the existing AgentRo package in `~/.config/opencode/opencode.json` or the project config. On OpenCode 1, update both `opencode.json` and `tui.json`. Replace only the Git tag, keeping all options and credentials. Running the install command again can create duplicates.
+
+   ```text
+   git+https://github.com/agentro-ir/opencode-plugin.git#v1.7.0
+   ```
+
+3. Restart open clients. If prompted, review the source and enable AgentRo. Check `opencode auth list` and look for `agentro/` in `opencode models`. A connected account needs no new login.
+4. Open **Add tab → AgentRo** and select **Refresh**. Check **Models** and **Wallet** without sending a prompt. To roll back, restore your previous tag and matching Desktop version.
+
+## Gallery
+
+| Browse and compare | Search image models |
+| --- | --- |
+| [![Catalog with provider logos and token prices](./docs/screenshots/desktop.png)](./docs/screenshots/desktop.png) | [![Image editing prices, capabilities and Playground link](./docs/screenshots/media.png)](./docs/screenshots/media.png) |
+| **Updates and recent releases** | **Terminal model search** |
+| [![Public notice area and new models by date](./docs/screenshots/updates.png)](./docs/screenshots/updates.png) | [![Terminal model search filtered by vision](./docs/screenshots/terminal.png)](./docs/screenshots/terminal.png) |
+
+Prices and availability reflect the catalog at capture time. Desktop screenshots use a sample wallet.
 
 ## Track key usage
 
-In the Desktop session panel, open **AgentRo → Key usage · 7 days**. Switch between **Spend**, **Requests** and **Tokens**, then select a bar to see the exact daily total. If the key has a daily cap, the meter always tracks today, even when you select another day.
-
-[![Seven-day usage in dark and light mode. Spend shows today’s cost against the daily cap. Tokens shows the total for a selected Friday.](./docs/screenshots/usage.png)](./docs/screenshots/usage.png)
+In the Desktop session panel, open **AgentRo → Wallet → Key usage · 7 days**. Switch between **Spend**, **Requests** and **Tokens**, then select a bar to see the exact daily total. If the key has a daily cap, the meter always tracks today, even when you select another day.
 
 The chart covers the connected key across all clients that use it. It includes today and six previous UTC days. Requests include failures. Tokens combine input and output. Spend uses the current Toman conversion rate. Select **Refresh** for the latest figures. The screenshots use a sample account.
 
@@ -65,22 +83,18 @@ OpenCode supplies model IDs, context windows, maximum output tokens, input forma
 
 OpenCode estimates session costs from AgentRo’s USD rates per million input, output, cache-read and cache-write tokens. Routes, discounts and token accounting can change the final charge. Missing rates or usage may produce a zero estimate. Check [activity](https://agentro.ir/app/activity) for settled charges in Toman.
 
-The plugin requests `GET /v1/models?currency=USD` and `GET /v1/me/balance?currency=USD&usage=7d`. These retain the Toman fields and add `agentro.pricing.alternate` and `alternate` respectively. The wallet details show available credit in both denominations. The compact balance stays in Toman. Older responses without the extra fields still work. Only the public catalog is cached on disk by the plugin.
+The plugin requests `GET /v1/models?currency=USD` and `GET /v1/me/balance?currency=USD&usage=7d`. These retain the Toman fields and add `agentro.pricing.alternate` and `alternate` respectively. The native panel displays wallet amounts in Toman. Older responses without the extra fields still work. Only the public catalog is cached on disk by the plugin.
 
 ## Find the right model
 
 In the Desktop model picker, search for `agentro` to see the provider’s chat models. Use **Manage models** to restore any you hid.
 
-For the explorer, open **AgentRo** from the session panel menu. **Recently added** sorts by the upstream catalog timestamp (`agentro.added_at`), with undated entries last. Expand **Details** to see the date. OpenCode treats dated models as releases and hides older entries by default, so the plugin keeps catalog dates separate from release dates. Star models to compare their prices and speed, then expand **Key settings** to see how OpenCode routes your requests.
-
-[![Desktop in dark and light mode. The Starred tab compares two models, and the expanded wallet shows spending limits, saved key settings and request preferences.](./docs/screenshots/desktop.png)](./docs/screenshots/desktop.png)
-
-*Prices and discounts reflect the catalog at capture time.*
+For the explorer, open **AgentRo** from the session panel menu. **Recently added** sorts by the upstream catalog timestamp (`agentro.added_at`), with undated entries last. Expand **Details** to see the date. OpenCode treats dated models as releases and hides older entries by default, so the plugin keeps catalog dates separate from release dates. Star models to compare their prices and speed, then open **Wallet** to see how OpenCode routes your requests.
 
 | In OpenCode | What you can do |
 | --- | --- |
-| Desktop → session panel menu → AgentRo | Search by name, creator or features such as `vision tools`. Sort by price, context, first-token latency, speed, uptime or discount. Star favorites and click a chat model to switch. |
-| Composer → AgentRo | Check spendable credit, see the selected model, refresh or add funds. |
+| Desktop → session panel menu → AgentRo | Search by name, creator or features such as `vision tools`. Sort by price, context, first-token latency, speed, uptime or discount. Star favorites and select **Use model** to switch. |
+| Composer → AgentRo | Check spendable credit, open the catalog or wallet, refresh or add funds. |
 | `/agentro` | Browse model details in the terminal. Scroll reports with the arrow keys or Page Down. Press Esc to close. Use `/models` to switch. |
 | `/agentro-sort` | Choose a live market ranking, search within it and open model details. |
 | `/agentro-variant` | Try low, medium or high when the model accepts a reasoning parameter. The feed does not specify which levels each model supports. |
@@ -100,7 +114,7 @@ Use the sort menu in the Desktop explorer or run `/agentro-sort` in the terminal
 
 Missing values sort last in either direction. A reported zero counts as a value. Open **Details** to see available metrics. Desktop also offers local sorts for token prices, speed, uptime and context.
 
-**New** filters your catalog to the last 30 days, excluding models with zero offers. **New models**, **Public notices** and **My notices** open AgentRo’s localized web drawers. Personal notices use your browser session. The plugin does not fetch or cache notice bodies. These links require the corresponding web rollout.
+**New** shows models added in the last 30 days, excluding models with zero offers. **Updates** loads public notices without credentials and shows their text and links above recent models. Select a model to open its details. **My notices** opens your private inbox using the account signed in to your browser. The plugin does not store notice bodies on disk.
 
 Image models with Playground support have an **Image Playground** link in Details. Opening it does not submit a generation. Models with no explicit generation endpoint stay browse-only. Details include available cache-write prices, media operations, clip lengths and resolution or duration prices.
 
@@ -110,7 +124,7 @@ Prices are current catalog estimates in Toman per million tokens or per displaye
 
 ## Edit your connected key
 
-In Desktop, expand **Key settings** in the AgentRo panel. In the terminal, run `/agentro-key`. Compare **Saved on key** with **OpenCode requests** and any **New browser keys only** values. Use **Edit key** in the panel, **Edit this key** in the composer, or the terminal link to open the signed-in key editor, save your changes and run `/agentro-refresh`. The link contains only the numeric key ID. The dashboard checks ownership. If the server does not yet return a key ID, the link opens the keys list.
+In Desktop, open **Wallet** in the AgentRo panel. In the terminal, run `/agentro-key`. Compare **Saved on key** with **OpenCode requests** and any **New browser keys only** values. Use **Edit key** in the panel, **Edit this key** in the composer, or the terminal link to open the signed-in key editor, save your changes and run `/agentro-refresh`. The link contains only the numeric key ID. The dashboard checks ownership. If the server does not yet return a key ID, the link opens the keys list.
 
 For example, if the key has a 20% discount floor and the plugin requests 35%, the request carries 35%. Remove `minDiscount` from the plugin configuration to follow changes made in the dashboard. Account or key ZDR requirements always apply.
 
@@ -126,7 +140,7 @@ Edit the existing plugin entry in `~/.config/opencode/opencode.json`. Keep your 
 {
   "plugins": [
     {
-      "package": "git+https://github.com/agentro-ir/opencode-plugin.git#v1.6.0",
+      "package": "git+https://github.com/agentro-ir/opencode-plugin.git#v1.7.0",
       "options": {
         "routing": "balanced",
         "minDiscount": 20,
@@ -175,6 +189,6 @@ bun run test:layout
 bun run smoke
 ```
 
-Checks cover formatting, strict TypeScript, catalog and wallet mapping, credential changes, OAuth callbacks, terminal commands and a DOM test of the built Desktop bundle. The layout test uses Node 24 and Chromium to check both themes from 190 to 660 pixels with a full catalog. The smoke test uses OpenCode 2.5.1 or 2.6.1 on PATH. It creates a temporary profile and routes both credential types to a loopback fixture. No AgentRo account or paid inference is needed. Commit the rebuilt `dist/gui-experimental.cjs` with GUI changes.
+Checks cover formatting, strict TypeScript, catalog and wallet mapping, credential changes, OAuth callbacks, terminal commands and native panel interactions against a simulated host and DOM tests of the legacy bundle. The layout test uses Node 24 and Chromium to check both legacy themes from 190 to 660 pixels with a full catalog. The smoke test uses OpenCode 2.5.1 or 2.6.1 on PATH. It creates a temporary profile and routes both credential types to a loopback fixture. No AgentRo account or paid inference is needed. Run `bun run bundle` and commit the rebuilt `dist/desktop` and `dist/gui-experimental.cjs` with GUI changes.
 
 Based in part on the Surplus OpenCode plugin. See [MIT license and credits](./LICENSE).

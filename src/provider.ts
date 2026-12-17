@@ -1,20 +1,9 @@
 import { Integration, Model, Provider } from "@opencode/plugin"
 import { Money } from "@opencode/schema/money"
-import { z } from "zod"
+import type { Options } from "./options"
 import type { Entry } from "./catalog"
 
-export const options = z.object({
-  mcp: z.boolean().optional(),
-  routing: z.enum(["fastest", "balanced", "cheapest"]).optional(),
-  minDiscount: z.int().min(0).max(100).default(0),
-  zdr: z.boolean().default(false),
-  maskSecrets: z.boolean().optional(),
-  mediaMaxCostToman: z.int().positive().optional(),
-  defaultModel: z.string().optional(),
-  dailyLimitToman: z.int().positive().optional(),
-  monthlyLimitToman: z.int().positive().optional(),
-})
-export type Options = z.infer<typeof options>
+export { options, type Options } from "./options"
 const id = Provider.ID.make("agentro")
 export function provider(o: Options): Provider.Info {
   const headers: Record<string, string> = {}

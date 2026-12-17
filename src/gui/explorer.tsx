@@ -23,23 +23,13 @@ import { Usage } from "./usage"
 import { editPath, preferences } from "../settings"
 import type { Context, PanelProps, Persisted } from "@opencode/plugin/gui"
 import { AgentRo } from "../rpc"
-import { recent, mediaFacts, playgroundPath, marketSorts, marketFacts, highlight } from "../market"
+import { order, recent, mediaFacts, playgroundPath, marketSorts, marketFacts, highlight } from "../market"
 import { createEffect, onCleanup, createMemo, createSignal, For, Show } from "solid-js"
 import type { Model, State } from "../types"
 
 const format = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 })
 const price = (n: number) => (n > 0 && n < 0.01 ? "<0.01" : format.format(n))
 export const money = (n: number) => price(n) + " Toman"
-const order = {
-  Catalog: () => 0,
-  "Lowest input price": (m: Model) => m.inputPrice ?? Infinity,
-  "Lowest output price": (m: Model) => m.outputPrice ?? Infinity,
-  "First token": (m: Model) => m.ttft ?? Infinity,
-  Throughput: (m: Model) => -(m.tps ?? -Infinity),
-  Uptime: (m: Model) => -(m.uptime ?? -Infinity),
-  Context: (m: Model) => -(m.context ?? -Infinity),
-}
-
 interface Props {
   login: () => import("solid-js").JSX.Element
   panel: PanelProps

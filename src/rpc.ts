@@ -34,6 +34,7 @@ const state = {
           outputPrice: number,
           cachePrice: number,
           cacheWritePrice: number,
+          discounts: { type: "array", items: number },
           cacheHit: number,
           endpoint: string,
           async: { type: "boolean" },
@@ -121,6 +122,32 @@ export const AgentRo = Rpc.define({
   id: "agentro",
   methods: {
     list: read,
+    notices: {
+      input: empty,
+      output: {
+        type: "object",
+        properties: {
+          items: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                title: string,
+                kind: string,
+                text: string,
+                date: string,
+                url: string,
+                label: string,
+              },
+              required: ["title", "kind", "text", "date", "url", "label"],
+              additionalProperties: false,
+            },
+          },
+        },
+        required: ["items"],
+        additionalProperties: false,
+      },
+    },
     refresh: read,
     sort: {
       input: {

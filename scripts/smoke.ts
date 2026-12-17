@@ -141,7 +141,6 @@ try {
     const catalog = await run(["models"])
     assert.match(catalog, /agentro\/example-chat/)
     assert.match(catalog, /agentro\/second-chat/)
-    assert(discoveries > 0, "MCP tool discovery missing")
     const output = await run([
       "run",
       "--format",
@@ -151,6 +150,7 @@ try {
       "Respond locally",
     ])
     assert.match(output, /Local response/)
+    assert(discoveries > 0, "MCP tool discovery missing")
     const finish = output
       .trim()
       .split("\n")

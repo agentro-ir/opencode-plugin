@@ -55,6 +55,7 @@ export const feed = z.object({ data: z.array(row) })
 const metrics = z.object({
   slug: z.string(),
   playground: z.boolean().nullish().catch(undefined),
+  discount_sparkline: z.array(numeric.min(0).max(100)).max(16).nullish().catch(undefined),
   cache_hit_rate_pct: optional.catch(undefined),
   media: z
     .object({
@@ -172,6 +173,7 @@ export function entries(catalog: Catalog, rows = catalog.rows): Entry[] {
       operations: capabilities?.operations ?? undefined,
       durations: capabilities?.durations ?? undefined,
       tiers: tiers.length ? tiers : undefined,
+      discounts: s?.discount_sparkline ?? undefined,
       cacheHit: s?.cache_hit_rate_pct ?? undefined,
       context: m.context_length || undefined,
       output: m.max_output_tokens || undefined,

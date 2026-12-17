@@ -20,6 +20,7 @@ export interface Model {
   outputPrice?: number
   cachePrice?: number
   cacheWritePrice?: number
+  discounts?: number[]
   cacheHit?: number
   endpoint?: string
   async?: boolean
@@ -59,7 +60,7 @@ export interface Wallet {
   rpm?: number
 }
 export interface State {
-  preferences?: import("./provider").Options
+  preferences?: import("./options").Options
   models: Model[]
   updatedAt?: string
   catalogError?: string

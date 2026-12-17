@@ -1,3 +1,4 @@
+import { publicNotices } from "./notices"
 import { Mcp } from "@opencode/schema/mcp"
 import { z } from "zod"
 import { Plugin } from "@opencode/plugin"
@@ -198,6 +199,7 @@ export default Plugin.define({
     }
     const registration = await ctx.rpc.register(AgentRo, {
       list: () => load(),
+      notices: async () => ({ items: publicNotices(await get("/updates.json", signal)) }),
       async sort(input) {
         const { sort } = z.object({ sort: z.enum(Object.values(marketSorts)) }).parse(input)
         const secret = await activeSecret()

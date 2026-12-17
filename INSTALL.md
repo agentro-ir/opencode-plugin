@@ -1,13 +1,20 @@
-# Install AgentRo for a user
+# Install or update AgentRo for a user
 
 Check `opencode --version` and `opencode plugin --help` on the target machine. Choose the matching CLI syntax. Preserve all unrelated settings, credentials and plugins.
+
+## Update an existing installation
+
+1. Check both the CLI and Desktop versions. Use Desktop 2.6.1 for the native panel. Keep plugin v1.6.0 on Desktop 2.5.1 unless the user approves upgrading Desktop.
+2. Find the active config, normally `~/.config/opencode/opencode.json`. Check project overrides too. Back up the file and replace the existing AgentRo Git suffix with `#v1.7.0`. On OpenCode 1, also update the matching `tui.json` entry. Preserve options and credentials. For a local checkout, update the configured directory instead. Do not add a second copy.
+3. Restart when safe. Desktop requests only `server-write` for RPC and sign-in. Have the user review the source and enable the plugin. Verify with `opencode auth list`, `opencode models` and **Add tab → AgentRo → Refresh**. Check the wallet without inference. Skip login when already connected.
+4. Report both versions and verification results. If necessary restore the backup and matching Desktop version.
 
 ## OpenCode 1.x (tested on 1.19.6)
 
 If help shows `plugin <module>`, use the following global install for a fresh setup.
 
 ```sh
-opencode plugin --global 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.6.0'
+opencode plugin --global 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.7.0'
 ```
 
 Expect **server + tui**. For an upgrade, update both existing plugin entries to the same tag. For a TUI-only install, back up the indicated local or global TUI config and remove only the old AgentRo entry before installing both targets. Check `opencode auth list` first. If unconnected, explain that browser approval creates a dedicated key. With permission, run `opencode auth login --provider agentro --method browser` or `opencode auth login --provider agentro --method 'API key'` interactively. A positional provider is parsed as a URL. Verify the credential with `opencode auth list` and discovery with `opencode models agentro`. Listing alone does not confirm authentication. Never ask for secrets in chat or run paid prompts. The Desktop extension requires OpenCode 2.
@@ -16,11 +23,11 @@ Expect **server + tui**. For an upgrade, update both existing plugin entries to 
 
 Use these steps when help lists the `add` subcommand.
 
-1. Confirm the target account and machine. Use the environment running OpenCode. Check `opencode --version` and `opencode plugin list`. If the plugin is installed already, avoid adding a duplicate. For an authorized upgrade, replace only the existing AgentRo tag with `#v1.6.0` and preserve its options and connection. Preserve all unrelated settings. Report an existing manual `providers.agentro` entry before changing it.
+1. Confirm the target account and machine. Use the environment running OpenCode. Check `opencode --version` and `opencode plugin list`. If the plugin is installed already, avoid adding a duplicate. For an authorized upgrade, replace only the existing AgentRo tag with `#v1.7.0` and preserve its options and connection. Preserve all unrelated settings. Report an existing manual `providers.agentro` entry before changing it.
 2. With the user’s permission, install globally.
 
    ```sh
-   opencode plugin add 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.6.0'
+   opencode plugin add 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.7.0'
    ```
 
 3. Check `opencode auth list`. If connected, skip login. Otherwise explain that browser approval grants key management temporarily and creates a new inference key. Let the user choose sign-in or a preconfigured key. Desktop users can open **Settings → AgentRo → Sign in with AgentRo**. Only start the method they authorize in an interactive terminal.

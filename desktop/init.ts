@@ -1,0 +1,660 @@
+import plugin = require("@opencode/plugin")
+import ui = require("@opencode/ui")
+import type { State, Model, Wallet } from "../src/types"
+import { order, marketSorts, mediaFacts, recent, playgroundPath } from "../src/market"
+import { editPath, preferences } from "../src/settings"
+
+import { action, amount, heading, history, icon, logo, money, ring, stat, tag } from "./visuals"
+import type { publicNotices } from "../src/notices"
+const caption = (s: string) => ui.text(s, { size: 12, color: "text-muted" })
+const button = (text: string, onPress: () => void, pressed = false) =>
+  ui.button({ text, variant: pressed ? "neutral" : "ghost", size: "small", onPress, pressed })
+const row = (...nodes: UiNode[]) => ui.row({ gap: 4, align: "center", wrap: true }, nodes)
+
+export = plugin.defineWindow((ctx) => {
+  let page = 0,
+    pageKey = ""
+  const pageSize = 16
+  const server = ctx.GetService("Server"),
+    servers = ctx.GetService("Servers"),
+    system = ctx.GetService("System")
+  const composer = ctx.GetService("Composer"),
+    layout = ctx.GetService("Layout")
+  const favorites = ctx.GetService("Store").Value<string[]>("favorites", [])
+  const editor = ctx.CreateEditor()
+  const changed = ctx.CreateSignal()
+  const redraw = () => changed.Fire()
+  const open = (path: string) => system.OpenExternal("https://agentro.ir" + path)
+  let state: State | undefined,
+    source: string | null = null,
+    revision = 0,
+    busy = false,
+    error = "",
+    filter = "Chat",
+    sort = "Catalog",
+    expanded = "",
+    section = "Models"
+  let loginError = "",
+    cancel: (() => void) | undefined
+  const current = () => (source === servers.Current() ? state : undefined)
+  let notices: ReturnType<typeof publicNotices> = []
+  let noticeStatus = "Loading notices…"
+  let noticeVersion = 0
+  async function loadNotices() {
+    const target = servers.Current()
+    const version = ++noticeVersion
+    noticeStatus = "Loading notices…"
+    notices = []
+    redraw()
+    if (!target) {
+      noticeStatus = "Connect to an OpenCode server to see notices."
+      redraw()
+      return
+    }
+    try {
+      const response = await server.RpcAsync("agentro", "notices", {}, { server: target, timeout: 15 })
+      const items = (response.json?.output ?? response.json)?.items
+      if (!response.ok || !Array.isArray(items)) throw Error()
+      if (version !== noticeVersion || target !== servers.Current()) return
+      notices = items
+      noticeStatus = items.length ? "" : "No public notices right now."
+    } catch {
+      if (version === noticeVersion) noticeStatus = "Notices unavailable. Try Refresh."
+    } finally {
+      if (version === noticeVersion) redraw()
+    }
+  }
+  async function read(force = false) {
+    const target = servers.Current()
+    if (target !== source) {
+      cancel?.()
+      source = target
+      state = undefined
+      expanded = ""
+      loginError = ""
+    }
+    if (section === "Updates") void loadNotices()
+    const version = ++revision
+    busy = true
+    error = ""
+    redraw()
+    try {
+      if (!target) throw Error()
+      const call = async (method: string, input: object) => {
+        const result = await server.RpcAsync("agentro", method, input, { server: target, timeout: 45 })
+        if (!result.ok) throw Error()
+        return result.json?.output ?? result.json
+      }
+      const next: State = await call(force ? "refresh" : "list", {})
+      if (!Array.isArray(next?.models)) throw Error()
+      if (version !== revision || target !== servers.Current()) return
+      if (Object.prototype.hasOwnProperty.call(marketSorts, sort)) {
+        try {
+          const ranked = await call("sort", { sort: marketSorts[sort as keyof typeof marketSorts] })
+          if (!Array.isArray(ranked?.models)) throw Error()
+          next.models = ranked.models
+        } catch {
+          if (version === revision) {
+            sort = "Catalog"
+            error = "Market order unavailable. Showing catalog order."
+          }
+        }
+      }
+      if (version === revision && target === servers.Current()) state = next
+    } catch {
+      if (version === revision) {
+        state = undefined
+        error = "AgentRo unavailable. Check your connection and refresh."
+      }
+    } finally {
+      if (version === revision) {
+        busy = false
+        redraw()
+      }
+    }
+  }
+  async function login() {
+    if (cancel) {
+      cancel()
+      return
+    }
+    const target = servers.Current()
+    if (!target) return
+    const path = "/api/integration/agentro/connect/oauth"
+    let attempt = "",
+      stopped = false
+    const stop = () => {
+      stopped = true
+      if (attempt) void server.RequestAsync("DELETE", attempt, undefined, { server: target }).catch(() => {})
+      if (cancel === stop) cancel = undefined
+      redraw()
+    }
+    cancel = stop
+    loginError = ""
+    redraw()
+    try {
+      const result = await server.RequestAsync("POST", path, { methodID: "browser" }, { server: target })
+      const data = result.json
+      if (!result.ok || !data?.attemptID) throw Error()
+      attempt = path + "/" + encodeURIComponent(data.attemptID)
+      if (stopped || target !== servers.Current()) {
+        stop()
+        return
+      }
+      if (
+        data.mode !== "auto" ||
+        typeof data.url !== "string" ||
+        !data.url.startsWith("https://agentro.ir/oauth/authorize?")
+      )
+        throw Error()
+      system.OpenExternal(data.url)
+      while (!stopped && system.Now() < data.time.expires) {
+        const status = await server.RequestAsync("GET", attempt, undefined, { server: target })
+        if (stopped) return
+        if (!status.ok) throw Error()
+        if (status.json?.status === "complete") {
+          attempt = ""
+          await read(true)
+          return
+        }
+        if (status.json?.status !== "pending") throw Error()
+        await task.wait(1)
+      }
+      if (!stopped) throw Error()
+    } catch {
+      if (!stopped) {
+        loginError = "Sign-in failed. Check your keys before retrying."
+        stop()
+      }
+    } finally {
+      if (cancel === stop) {
+        cancel = undefined
+        redraw()
+      }
+    }
+  }
+  function account() {
+    const data = current(),
+      wallet = data?.wallet
+    return ui.col({ gap: 6 }, [
+      row(
+        icon("agentro", 36),
+        ui.col({ gap: 2 }, [
+          caption("Available balance"),
+          ui.text(wallet ? money(wallet.available) : data?.auth === "connected" ? "Connected" : "AgentRo", {
+            weight: "medium",
+            size: 18,
+            color: "text-strong",
+          }),
+        ]),
+        ui.spacer(),
+        ui.button({ text: "Refresh", icon: "refresh", loading: busy, onPress: () => void read(true) }),
+      ),
+      data &&
+        (data.auth === "disconnected" || data.auth === "rejected" || !!cancel) &&
+        ui.button({
+          text: cancel ? "Cancel sign-in" : "Sign in with AgentRo",
+          variant: "primary",
+          onPress: () => void login(),
+        }),
+      cancel && caption("Approve key management in your browser to create one OpenCode key."),
+      ...[error, loginError, data?.walletError, data?.catalogError].filter(Boolean).map((s) => caption(s!)),
+    ])
+  }
+  let metric: "spend" | "requests" | "tokens" = "spend"
+  let day = ""
+  function chart(wallet: Wallet) {
+    const days = wallet.usage
+    if (!days?.length) return null
+    const today = days[days.length - 1]
+    const selected = days.find((d) => d.date === day) ?? today
+    const peak = Math.max(1, ...days.map((d) => d[metric]))
+    const total = days.reduce((sum, d) => sum + d[metric], 0)
+    return ui.col({ gap: 9, fill: "surface-1", pad: 12, radius: 10 }, [
+      heading("chart-no-axes-column", "Key usage · 7 days (UTC)"),
+      row(
+        ...(["spend", "requests", "tokens"] as const).map((key) =>
+          button(
+            key[0].toUpperCase() + key.slice(1),
+            () => {
+              metric = key
+              redraw()
+            },
+            metric === key,
+          ),
+        ),
+      ),
+      caption("Total · " + (metric === "spend" ? money(total) : amount(total) + " " + metric)),
+      ui.row(
+        { w: "full", gap: 3, align: "end" },
+        days.map((d) =>
+          ui.col(
+            {
+              grow: 1,
+              align: "center",
+              gap: 3,
+              onPress: () => {
+                day = d.date
+                redraw()
+              },
+              help: d.date + " · " + amount(d[metric]),
+            },
+            [
+              ui.col({
+                w: "65%",
+                h: d[metric] ? Math.max(4, Math.round((76 * d[metric]) / peak)) : 2,
+                fill: d === selected ? "#23b69c" : "#488bdd",
+                radius: 3,
+              }),
+              caption(d.date.slice(-2)),
+            ],
+          ),
+        ),
+      ),
+      ui.text(selected.date + " · " + money(selected.spend)),
+      caption(amount(selected.requests) + " requests · " + amount(selected.tokens) + " tokens"),
+      wallet.daily
+        ? ui.col({ gap: 4 }, [
+            caption("Today · " + money(today.spend) + " of " + money(wallet.daily)),
+            ui.col({ w: "full", h: 5, fill: "surface-selected", radius: 3 }, [
+              ui.col({
+                w: `${Math.min(100, (today.spend / wallet.daily) * 100)}%`,
+                h: 5,
+                fill: "#23b69c",
+                radius: 3,
+              }),
+            ]),
+          ])
+        : null,
+    ])
+  }
+  function walletView() {
+    const data = current(),
+      w = data?.wallet
+    const settings = data && preferences(data)
+    return ui.col({ gap: 8 }, [
+      row(
+        action("plus", "Add funds", () => open("/app/billing"), true),
+        action("activity", "Activity", () => open("/app/activity")),
+        action("key-round", w?.keyID ? "Edit key" : "Keys", () => open(w ? editPath(w) : "/app/keys")),
+      ),
+      w &&
+        ui.row({ gap: 12, pad: 12, radius: 10, fill: "surface-1", wrap: true }, [
+          stat("Balance", money(w.balance)),
+          stat("Reserved", money(w.reserved)),
+          stat("Key spend", money(w.spent)),
+        ]),
+      w && chart(w),
+      ...(settings
+        ? ([
+            ["Saved key", settings.saved],
+            ["OpenCode requests", settings.requests],
+            ["New browser keys", settings.creation],
+          ] as const)
+        : []
+      ).flatMap(([title, lines]) =>
+        lines.length
+          ? [
+              ui.col({ gap: 8, pad: 12, radius: 10, fill: "surface-1" }, [
+                heading(title === "Saved key" ? "key-round" : "settings-2", title),
+                ...lines.map((line) => {
+                  const [key, value] = line.split(" · ")
+                  if (!value)
+                    return row(
+                      caption("Rate limit"),
+                      ui.spacer(),
+                      ui.text(key, { weight: "medium", size: 12 }),
+                    )
+                  return row(
+                    caption(key),
+                    ui.spacer(),
+                    ui.text(
+                      value.replace(/^(\d+) Toman$/, (_, n) => money(Number(n))),
+                      { weight: "medium", size: 12 },
+                    ),
+                  )
+                }),
+              ]),
+            ]
+          : [],
+      ),
+    ])
+  }
+  function modelRow(m: Model) {
+    const active = composer.Model()
+    const selected = active?.providerId === "agentro" && active.modelId === m.id
+    const starred = favorites.Get().includes(m.id)
+    const details = expanded === m.id
+    return ui.col({ gap: 9, pad: 12, fill: selected ? "surface-selected" : "surface-1", radius: 10 }, [
+      ui.row({ gap: 9, align: "center" }, [
+        logo(m),
+        ui.col({ grow: 1, minW: 0, gap: 2 }, [
+          ui.text(m.name, { truncate: true, weight: "medium", size: 14, color: "text-strong", help: m.name }),
+          caption(
+            [m.modality, m.context && amount(m.context) + " context", m.tps != null && m.tps + " tok/s"]
+              .filter(Boolean)
+              .join(" · "),
+          ),
+        ]),
+        ui.button({
+          text: starred ? "★" : "☆",
+          label: (starred ? "Unstar " : "Star ") + m.name,
+          variant: "ghost",
+          onPress: () =>
+            favorites.Set(starred ? favorites.Get().filter((id) => id !== m.id) : [...favorites.Get(), m.id]),
+        }),
+      ]),
+      m.inputPrice != null &&
+        ui.row({ gap: 10, wrap: true, align: "center" }, [
+          stat("Input", amount(m.inputPrice), "status-info"),
+          stat("Output", m.outputPrice == null ? "—" : amount(m.outputPrice), "text-strong"),
+          caption("Toman / 1M tokens"),
+        ]),
+      m.unitPrice != null &&
+        ui.text((m.startingPrice ? "From " : "") + money(m.unitPrice) + " / " + m.unit, {
+          color: "status-info",
+          weight: "medium",
+        }),
+      row(
+        ui.button({
+          text: selected ? "Selected" : m.selectable ? "Use model" : "Catalog only",
+          variant: selected ? "neutral" : "outline",
+          disabled: !!selected || !m.selectable || current()?.auth !== "connected" || !composer.Active(),
+          onPress: () => {
+            composer.SetModel("agentro", m.id)
+            redraw()
+          },
+        }),
+        button(details ? "Hide details" : "Details", () => {
+          expanded = details ? "" : m.id
+          redraw()
+        }),
+        ui.spacer(),
+        m.offers === 0 ? tag("No offers") : m.discount ? tag(m.discount + "% off", true) : ui.spacer(),
+      ),
+      details && modelDetails(m),
+    ])
+  }
+  function modelDetails(m: Model) {
+    return ui.col({ gap: 12 }, [
+      ui.divider(),
+      row(heading("zap", "Performance"), ui.spacer(), caption(m.id)),
+      row(
+        ...[
+          m.ttft != null && stat("First token", amount(m.ttft) + " ms"),
+          m.tps != null && stat("Throughput", m.tps + " tok/s"),
+          m.output && stat("Max output", amount(m.output)),
+        ].filter((v): v is UiNode => !!v),
+      ),
+      row(
+        ...[
+          m.uptime != null && ring("Uptime", m.uptime, "#23b69c"),
+          m.cacheHit != null && ring("Cache hits", m.cacheHit, "#729bfa"),
+        ].filter((v): v is UiNode => !!v),
+      ),
+      m.cachePrice != null &&
+        row(
+          stat("Cache read / 1M", money(m.cachePrice)),
+          ...(m.cacheWritePrice != null ? [stat("Cache write / 1M", money(m.cacheWritePrice))] : []),
+        ),
+      history(m.discounts),
+      row(
+        ...[
+          m.usageRank && stat("Demand", "#" + m.usageRank),
+          m.requests24h != null && stat("Requests · 24h", amount(m.requests24h)),
+          m.offers != null && stat("Active offers", amount(m.offers)),
+          m.intelligence != null && stat("Intelligence", amount(m.intelligence)),
+          m.trend != null && stat("Trend", amount(m.trend)),
+        ].filter((v): v is UiNode => !!v),
+      ),
+      m.addedAt && caption("Added " + new Date(m.addedAt * 1000).toISOString().slice(0, 10)),
+      ...mediaFacts({ ...m, cacheHit: undefined }).map((s) => caption(String(s))),
+      row(
+        ...m.features.map((f) => tag(f.replace(/_/g, " "))),
+        ...(m.zdr ? [tag("ZDR available", true)] : []),
+      ),
+      row(
+        ...(m.playground ? [action("sparkles", "Image Playground", () => open(playgroundPath(m)))] : []),
+        action("arrow-up-right", "Model page", () =>
+          open("/models/" + m.id.split("/").map(encodeURIComponent).join("/")),
+        ),
+      ),
+    ])
+  }
+  function updates() {
+    const list = (current()?.models ?? [])
+      .filter((m) => recent(m, system.Now()))
+      .sort((a, b) => b.addedAt! - a.addedAt!)
+    return ui.col({ scrollY: true, grow: 1, minH: 0, gap: 10 }, [
+      row(
+        heading("megaphone", "Notices"),
+        ui.spacer(),
+        button("My notices ↗", () => open("/app?updates=notices")),
+      ),
+      noticeStatus && ui.col({ fill: "surface-1", radius: 8, pad: 12 }, [caption(noticeStatus)]),
+      ...notices.map((n) =>
+        ui.col({ fill: "surface-1", pad: 12, gap: 7, radius: 10, dir: "auto" }, [
+          row(tag(n.kind, n.kind === "feature"), ui.spacer(), caption(n.date)),
+          ui.text(n.title, { weight: "medium", size: 14, dir: "auto" }),
+          ui.text(n.text, { dir: "auto" }),
+          n.url.startsWith("https://agentro.ir/") &&
+            button(n.label || "View on AgentRo", () => system.OpenExternal(n.url)),
+        ]),
+      ),
+      row(heading("sparkles", "New models"), ui.spacer(), caption("Last 30 days")),
+      !list.length && caption("No recent models in this catalog."),
+      ...list.map((m) =>
+        ui.row(
+          {
+            gap: 10,
+            pad: 10,
+            radius: 9,
+            fill: "surface-1",
+            align: "center",
+            cursor: "pointer",
+            focusable: true,
+            onPress: () => {
+              section = "Models"
+              filter = "All"
+              editor.SetText(m.id)
+              expanded = m.id
+              redraw()
+            },
+          },
+          [
+            logo(m),
+            ui.col({ gap: 3, minW: 0, grow: 1 }, [
+              ui.text(m.name, { truncate: true, weight: "medium" }),
+              caption(m.modality + " · " + new Date(m.addedAt! * 1000).toISOString().slice(0, 10)),
+            ]),
+            m.discount ? tag(m.discount + "% off", true) : null,
+            icon("chevron-right"),
+          ],
+        ),
+      ),
+    ])
+  }
+  function panel() {
+    const terms = editor.Text().toLowerCase().trim().split(/\s+/)
+    const stars = favorites.Get()
+    const models = (current()?.models ?? []).filter((m) => {
+      if (
+        (filter === "Chat" && !m.selectable) ||
+        (filter === "New" && !recent(m, system.Now())) ||
+        (filter === "Starred" && !stars.includes(m.id))
+      )
+        return false
+      const text = [
+        m.name,
+        m.id,
+        m.creator,
+        m.modality,
+        ...m.features,
+        ...m.parameters,
+        ...(m.operations ?? []),
+        m.endpoint,
+        m.zdr ? "zdr" : "",
+      ]
+        .join(" ")
+        .toLowerCase()
+      return terms.every((q) => text.includes(q))
+    })
+    const key = JSON.stringify([filter, sort, terms])
+    if (key !== pageKey) {
+      pageKey = key
+      page = 0
+    }
+    page = Math.min(page, Math.max(0, Math.ceil(models.length / pageSize) - 1))
+    const start = page * pageSize
+    const rank = order[sort as keyof typeof order]
+    if (rank) models.sort((a, b) => rank(a) - rank(b))
+    return ui.col({ gap: 8, pad: 10, w: "full", h: "full" }, [
+      account(),
+      row(
+        ...["Models", "Wallet", "Updates"].map((name) =>
+          button(
+            name,
+            () => {
+              section = name
+              if (section === "Updates") void loadNotices()
+              redraw()
+            },
+            section === name,
+          ),
+        ),
+      ),
+      section === "Wallet"
+        ? ui.col({ grow: 1, minH: 0, scrollY: true }, [walletView()])
+        : section === "Updates"
+          ? updates()
+          : ui.col({ gap: 6, grow: 1, minH: 0 }, [
+              ui.field({
+                w: "full",
+
+                editor,
+                placeholder: "Search models and capabilities",
+                clearable: true,
+              }),
+              row(
+                ...["Chat", "Starred", "New", "All"].map((name) =>
+                  button(
+                    name,
+                    () => {
+                      filter = name
+                      redraw()
+                    },
+                    filter === name,
+                  ),
+                ),
+              ),
+              row(
+                caption(
+                  models.length +
+                    (models.length === 1 ? " model" : " models") +
+                    (filter === "New" ? " · 30 days" : ""),
+                ),
+                ui.spacer(),
+                ...(models.length > pageSize
+                  ? [
+                      ui.button({
+                        text: "‹",
+                        disabled: !page,
+                        onPress: () => {
+                          page--
+                          redraw()
+                        },
+                      }),
+                      caption(page + 1 + " / " + Math.ceil(models.length / pageSize)),
+                      ui.button({
+                        text: "›",
+                        disabled: start + pageSize >= models.length,
+                        onPress: () => {
+                          page++
+                          redraw()
+                        },
+                      }),
+                    ]
+                  : []),
+                ui.select({
+                  value: sort,
+                  options: [...Object.keys(order), ...Object.keys(marketSorts)].map((label) => ({
+                    label,
+                    value: label,
+                  })),
+                  onChange: (e) => {
+                    sort = e.value ?? "Catalog"
+                    void read()
+                  },
+                }),
+              ),
+              models.length
+                ? ui.col(
+                    { key: key + page, scrollY: true, grow: 1, minH: 0, gap: 8 },
+                    models.slice(start, start + pageSize).map(modelRow),
+                  )
+                : caption(busy ? "Loading models…" : "No matching models."),
+            ]),
+    ])
+  }
+  ctx.AddPanel({ id: "models", title: "AgentRo", width: 340, render: panel })
+  ctx.AddCommand({ id: "explore", title: "AgentRo: Explore models", run: () => layout.TogglePanel("models") })
+  ctx.AddSettingsPage({
+    id: "agentro",
+    title: "AgentRo",
+    render: () => ui.col({ gap: 12 }, [account(), walletView()]),
+  })
+  ctx.AddComposerPill({
+    id: "balance",
+    show: () => {
+      const wallet = current()?.wallet
+      return {
+        label: wallet ? "AgentRo · " + money(wallet.available) : "AgentRo",
+        rows: [
+          {
+            id: "models",
+            label: "Explore models",
+            run: () => {
+              section = "Models"
+              layout.OpenPanel("models")
+              redraw()
+            },
+          },
+          {
+            id: "usage",
+            label: "Wallet and usage",
+            run: () => {
+              section = "Wallet"
+              layout.OpenPanel("models")
+              redraw()
+            },
+          },
+          ...(wallet
+            ? [{ id: "key", label: "Edit this key", run: () => open(editPath(wallet)) }]
+            : [{ id: "account", label: "Account settings", run: () => layout.OpenSettings("agentro") }]),
+          { id: "refresh", label: "Refresh", run: () => void read(true) },
+          { id: "billing", label: "Add funds", run: () => open("/app/billing") },
+        ],
+      }
+    },
+    run: () => layout.OpenPanel("models"),
+  })
+  editor.Changed.Connect(redraw)
+  favorites.Changed.Connect(redraw)
+  servers.Changed.Connect(() => {
+    if (source !== servers.Current()) void read()
+  })
+  server.OnEvent("credential.").Connect(() => {
+    state = undefined
+    void read()
+  })
+  ctx.Disposing.Connect(() => {
+    revision++
+    cancel?.()
+  })
+  task.spawn(async () => {
+    while (true) {
+      await read()
+      await task.wait(120)
+    }
+  })
+})
