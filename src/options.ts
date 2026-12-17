@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 export const options = z.object({
+  imageTools: z.boolean().optional(),
   mcp: z.boolean().optional(),
   routing: z.enum(["fastest", "balanced", "cheapest"]).optional(),
   minDiscount: z.int().min(0).max(100).default(0),

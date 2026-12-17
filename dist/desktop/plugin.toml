@@ -1,6 +1,6 @@
 id = "agentro"
 name = "AgentRo"
-version = "1.7.0"
+version = "1.8.0"
 contract = "1.21"
 description = "Explore AgentRo models, choose a chat model and track wallet usage."
 capabilities = ["server-write"]

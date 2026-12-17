@@ -2,11 +2,14 @@ import { mkdtempSync, cpSync, symlinkSync, rmSync, mkdirSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import assert from "node:assert/strict"
+import { imageRow } from "../test/image-fixture"
 import { row, metrics, balance } from "../test/fixture"
 
 const root = mkdtempSync(join(tmpdir(), "agentro-smoke-"))
 const plugin = join(root, "plugin")
-let discoveries = 0
+let discoveries = 0,
+  renders = 0
+let probe = ""
 const requests: Array<{ key: string | null; body: any; routing: string | null }> = []
 const server = Bun.serve({
   hostname: "127.0.0.1",
@@ -32,11 +35,17 @@ const server = Bun.serve({
         })
       }
       case "/v1/models":
-        return Response.json({ data: [row, { ...row, id: "second-chat", created: row.created + 86400 }] })
+        return Response.json({
+          data: [row, imageRow(), { ...row, id: "second-chat", created: row.created + 86400 }],
+        })
       case "/api/models":
         return Response.json({ data: [metrics], meta: { last_page: 1 } })
       case "/v1/me/balance":
         return Response.json(balance)
+      case "/v1/images/generations":
+      case "/v1/images/edits":
+        renders++
+        return new Response(null, { status: 500 })
       case "/v1/chat/completions": {
         const body = await req.json()
         requests.push({
@@ -44,14 +53,38 @@ const server = Bun.serve({
           body,
           routing: req.headers.get("x-routing-mode"),
         })
+        const invoke =
+          probe &&
+          body.stream &&
+          body.tools?.some((t: any) => t.function?.name === "agentro_image") &&
+          !body.messages.some((m: any) => m.role === "tool")
         const chunk = {
           id: "test",
           model: row.id,
           created: 1700000000,
           object: "chat.completion.chunk",
-          choices: [
-            { index: 0, delta: { role: "assistant", content: "Local response" }, finish_reason: "stop" },
-          ],
+          choices: invoke
+            ? [
+                {
+                  index: 0,
+                  delta: {
+                    role: "assistant",
+                    tool_calls: [
+                      {
+                        index: 0,
+                        id: "call_1",
+                        type: "function",
+                        function: {
+                          name: "agentro_image",
+                          arguments: JSON.stringify({ action: probe, model: "canvas", prompt: "A garden" }),
+                        },
+                      },
+                    ],
+                  },
+                  finish_reason: "tool_calls",
+                },
+              ]
+            : [{ index: 0, delta: { role: "assistant", content: "Local response" }, finish_reason: "stop" }],
           usage: { prompt_tokens: 58, completion_tokens: 2, total_tokens: 60 },
         }
         return body.stream
@@ -91,6 +124,8 @@ async function run(args: string[], input = "") {
     new Response(proc.stderr).text(),
     proc.exited,
   ])
+  if (probe === "generate" && code === 1 && (out + err).includes("Cancelled a request for input"))
+    return out + err
   assert.equal(code, 0, err + out)
   return out
 }
@@ -98,7 +133,7 @@ try {
   mkdirSync(plugin)
   for (const name of ["src", "package.json", "dist"]) cpSync(name, join(plugin, name), { recursive: true })
   symlinkSync(join(process.cwd(), "node_modules"), join(plugin, "node_modules"))
-  for (const file of ["provider.ts", "index.ts"]) {
+  for (const file of ["provider.ts", "index.ts", "images.ts", "image-files.ts"]) {
     const path = join(plugin, "src", file)
     const source = await Bun.file(path).text()
     assert(source.includes("https://agentro.ir"))
@@ -168,6 +203,14 @@ try {
     assert.equal(request.body.model, row.id)
     console.log(value.type, "passed")
   }
+  const args = ["run", "--auto", "--format", "json", "-m", "agentro/example-chat", "Test local image tool"]
+  probe = "list"
+  assert.match(await run(args), /canvas · generate/)
+  probe = "generate"
+  const declined = await run(args)
+  assert.match(declined, /AgentRo · Generate image/)
+  assert.equal(renders, 0)
+  console.log("image discovery and unattended refusal passed")
 } finally {
   server.stop(true)
   rmSync(root, { recursive: true, force: true })

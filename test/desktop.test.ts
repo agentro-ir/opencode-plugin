@@ -5,7 +5,7 @@ import { row } from "./fixture"
 
 const code = readFileSync(new URL("../dist/desktop/init.js", import.meta.url), "utf8")
 const model = entries({ rows: feed.parse({ data: [row] }).data, stats: [], updatedAt: "" })[0].model
-async function mount(extra = 0) {
+async function mount(extra = 0, imageTools = true, auth = "connected", mediaMaxCostToman?: number) {
   const calls: string[] = []
   const signals = () => ({ Connect: (_: Function) => {}, Fire: () => {}, Version: () => 1 })
   const ctx: any = {
@@ -47,7 +47,8 @@ async function mount(extra = 0) {
               ok: online,
               json: {
                 output: {
-                  auth: "connected",
+                  auth,
+                  preferences: { imageTools, mediaMaxCostToman },
                   models: [
                     model,
                     ...Array.from({ length: extra }, (_, i) => ({
@@ -59,6 +60,10 @@ async function mount(extra = 0) {
                       ...model,
                       id: "image",
                       name: "Canvas",
+                      imageAction: "edit",
+                      endpoint: "/v1/images/edits",
+                      unitPrice: 15,
+                      unit: "image",
                       modality: "image",
                       selectable: false,
                       playground: true,
@@ -79,6 +84,9 @@ async function mount(extra = 0) {
     Composer: {
       Model: () => null,
       Active: () => true,
+      Text: () => "Existing draft",
+      InsertText: (s: string) => calls.push(s),
+      Focus: () => {},
       SetModel: (p: string, m: string) => calls.push(p + "/" + m),
     },
     System: { OpenExternal: (s: string) => calls.push(s), Now: Date.now },
@@ -119,7 +127,11 @@ test("native Desktop loads the released entry and switches only chat models", as
   click("Starred")
   expect(find("1 model")).toBeDefined()
   click("All")
-  expect(find("Catalog only").disabled).toBe(true)
+  click("Images")
+  expect(find("1 model")).toBeDefined()
+  click("Draft edit")
+  expect(calls.at(-1)).toStartWith(" Use agentro_image with image to edit")
+  expect(calls).toHaveLength(2)
   click("Updates")
   await Bun.sleep(0)
   expect(find("A new model is available.")).toBeDefined()
@@ -150,4 +162,16 @@ test("native catalog pages keep the final row reachable and reset on filter chan
   click("All")
   expect(find("1 / 2")).toBeDefined()
   expect(find("‹").disabled).toBe(true)
+})
+test("unregistered image tools leave media browse-only", async () => {
+  const { find, click } = await mount(0, false)
+  click("Images")
+  expect(find("Draft edit")).toBeUndefined()
+  expect(find("Catalog only").disabled).toBe(true)
+})
+test("image drafting is disabled without a connection or with a hard media cap", async () => {
+  for (const panel of [await mount(0, true, "disconnected"), await mount(0, true, "connected", 100)]) {
+    panel.click("Images")
+    expect(panel.find("Draft edit").disabled).toBe(true)
+  }
 })

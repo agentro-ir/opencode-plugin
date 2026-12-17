@@ -39,7 +39,10 @@ const state = {
           endpoint: string,
           async: { type: "boolean" },
           playground: { type: "boolean" },
+          imageAction: string,
           operations: strings,
+          ratios: strings,
+          resolutions: strings,
           durations: { type: "array", items: number },
           tiers: {
             type: "array",
@@ -71,6 +74,7 @@ const state = {
       properties: {
         minDiscount: number,
         zdr: { type: "boolean" },
+        imageTools: { type: "boolean" },
         mcp: { type: "boolean" },
         routing: string,
         maskSecrets: { type: "boolean" },

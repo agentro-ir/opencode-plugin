@@ -25,7 +25,10 @@ export interface Model {
   endpoint?: string
   async?: boolean
   playground?: boolean
+  imageAction?: "edit" | "generate"
   operations?: string[]
+  ratios?: string[]
+  resolutions?: string[]
   durations?: number[]
   tiers?: { label: string; price: number; unit: string }[]
   discount?: number

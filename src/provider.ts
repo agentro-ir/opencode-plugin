@@ -5,13 +5,16 @@ import type { Entry } from "./catalog"
 
 export { options, type Options } from "./options"
 const id = Provider.ID.make("agentro")
-export function provider(o: Options): Provider.Info {
+export function requestHeaders(o: Options) {
   const headers: Record<string, string> = {}
   if (o.routing) headers["X-Routing-Mode"] = o.routing
   if (o.minDiscount) headers["X-Min-Discount"] = String(o.minDiscount)
   if (o.zdr) headers["X-ZDR"] = "true"
   if (o.maskSecrets) headers["X-Agentro-Mask-Secrets"] = "on"
   if (o.mediaMaxCostToman) headers["X-Agentro-Max-Cost-Toman"] = String(o.mediaMaxCostToman)
+  return headers
+}
+export function provider(o: Options): Provider.Info {
   return Provider.Info.make({
     id,
     name: "AgentRo",
@@ -19,7 +22,7 @@ export function provider(o: Options): Provider.Info {
     activation: "auto",
     package: "@opencode/ai/providers/openai-compatible",
     settings: { baseURL: "https://agentro.ir/v1" },
-    headers,
+    headers: requestHeaders(o),
   })
 }
 

@@ -325,6 +325,18 @@ export = plugin.defineWindow((ctx) => {
     const selected = active?.providerId === "agentro" && active.modelId === m.id
     const starred = favorites.Get().includes(m.id)
     const details = expanded === m.id
+    const op = current()?.preferences?.imageTools ? m.imageAction : undefined
+    const draft = () => {
+      if (!op || !composer.Active()) return
+      composer.InsertText(
+        (composer.Text() ? " " : "") +
+          "Use agentro_image with " +
+          m.id +
+          " to " +
+          (op === "edit" ? "edit [workspace image path] as follows: " : "generate an image of "),
+      )
+      composer.Focus()
+    }
     return ui.col({ gap: 9, pad: 12, fill: selected ? "surface-selected" : "surface-1", radius: 10 }, [
       ui.row({ gap: 9, align: "center" }, [
         logo(m),
@@ -356,15 +368,26 @@ export = plugin.defineWindow((ctx) => {
           weight: "medium",
         }),
       row(
-        ui.button({
-          text: selected ? "Selected" : m.selectable ? "Use model" : "Catalog only",
-          variant: selected ? "neutral" : "outline",
-          disabled: !!selected || !m.selectable || current()?.auth !== "connected" || !composer.Active(),
-          onPress: () => {
-            composer.SetModel("agentro", m.id)
-            redraw()
-          },
-        }),
+        op
+          ? ui.button({
+              text: op === "edit" ? "Draft edit" : "Draft image",
+              variant: "outline",
+              disabled:
+                !composer.Active() ||
+                current()?.auth !== "connected" ||
+                !!current()?.preferences?.mediaMaxCostToman,
+              onPress: draft,
+              help: "Insert an editable request into chat. Nothing is sent.",
+            })
+          : ui.button({
+              text: selected ? "Selected" : m.selectable ? "Use model" : "Catalog only",
+              variant: selected ? "neutral" : "outline",
+              disabled: !!selected || !m.selectable || current()?.auth !== "connected" || !composer.Active(),
+              onPress: () => {
+                composer.SetModel("agentro", m.id)
+                redraw()
+              },
+            }),
         button(details ? "Hide details" : "Details", () => {
           expanded = details ? "" : m.id
           redraw()
@@ -372,6 +395,13 @@ export = plugin.defineWindow((ctx) => {
         ui.spacer(),
         m.offers === 0 ? tag("No offers") : m.discount ? tag(m.discount + "% off", true) : ui.spacer(),
       ),
+      op &&
+        details &&
+        caption(
+          current()?.preferences?.mediaMaxCostToman
+            ? "Image requests cannot enforce the configured spending cap."
+            : "Draft in chat, then review pricing before approving one image.",
+        ),
       details && modelDetails(m),
     ])
   }
@@ -480,6 +510,7 @@ export = plugin.defineWindow((ctx) => {
     const models = (current()?.models ?? []).filter((m) => {
       if (
         (filter === "Chat" && !m.selectable) ||
+        (filter === "Images" && m.modality !== "image") ||
         (filter === "New" && !recent(m, system.Now())) ||
         (filter === "Starred" && !stars.includes(m.id))
       )
@@ -536,7 +567,7 @@ export = plugin.defineWindow((ctx) => {
                 clearable: true,
               }),
               row(
-                ...["Chat", "Starred", "New", "All"].map((name) =>
+                ...["Chat", "Images", "Starred", "New", "All"].map((name) =>
                   button(
                     name,
                     () => {

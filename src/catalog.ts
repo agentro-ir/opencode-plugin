@@ -1,3 +1,4 @@
+import { imageOperation } from "./image-model"
 import { z } from "zod"
 import type { Model, Wallet } from "./types"
 
@@ -24,6 +25,9 @@ const row = z.object({
     display_name: z.string(),
     creator: z.string(),
     modality: z.string(),
+    operations: strings.nullish().catch(undefined),
+    aspect_ratios: strings.nullish().catch(undefined),
+    resolutions: strings.nullish().catch(undefined),
     input_modalities: strings.nullish(),
     output_modalities: strings.nullish(),
     supported_features: strings.nullish(),
@@ -170,7 +174,9 @@ export function entries(catalog: Catalog, rows = catalog.rows): Entry[] {
       endpoint: endpoint ?? undefined,
       async: m.media?.async,
       playground: m.modality === "image" && s?.playground === true,
-      operations: capabilities?.operations ?? undefined,
+      operations: m.operations ?? capabilities?.operations ?? undefined,
+      ratios: m.aspect_ratios ?? undefined,
+      resolutions: m.resolutions ?? undefined,
       durations: capabilities?.durations ?? undefined,
       tiers: tiers.length ? tiers : undefined,
       discounts: s?.discount_sparkline ?? undefined,
@@ -205,6 +211,15 @@ export function entries(catalog: Catalog, rows = catalog.rows): Entry[] {
             }
           : {}),
     }
+    // Only the key-scoped gateway quote can authorize a draft. Public tiers can be stale.
+    if (m.modality === "image")
+      model.imageAction = imageOperation({
+        ...model,
+        operations: m.operations ?? undefined,
+        unitPrice: base,
+        inputPrice: tokenPriced ? p.input_toman : undefined,
+        outputPrice: tokenPriced ? p.output_toman : undefined,
+      })
     return {
       model,
       type,

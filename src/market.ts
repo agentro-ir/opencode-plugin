@@ -61,6 +61,8 @@ export function mediaFacts(m: Model) {
   return [
     m.endpoint && m.endpoint + (m.async ? " · async" : ""),
     m.operations?.join(" · "),
+    m.ratios?.length && "Aspect ratios · " + m.ratios.join(", "),
+    m.resolutions?.length && "Resolutions · " + m.resolutions.join(", "),
     m.durations?.length && "Durations (seconds) · " + m.durations.join(", "),
     ...(m.tiers ?? []).map((t) => t.label + " · " + format.format(t.price) + " Toman / " + t.unit),
     m.cacheHit != null && "Cache hit rate · " + format.format(m.cacheHit) + "%",

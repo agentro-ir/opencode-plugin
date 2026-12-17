@@ -1,3 +1,4 @@
+import { imageTool } from "./images"
 import { publicNotices } from "./notices"
 import { Mcp } from "@opencode/schema/mcp"
 import { z } from "zod"
@@ -183,7 +184,7 @@ export default Plugin.define({
           ...profile,
           models: visible().map((e) => e.model),
           minDiscount: config.minDiscount,
-          preferences: config,
+          preferences: { ...config, imageTools: images !== undefined },
           updatedAt: catalog.updatedAt || undefined,
           catalogError,
         }),
@@ -214,6 +215,13 @@ export default Plugin.define({
       },
     })
     const update = async () => registration.events.emit("updated", { ...(await load()) })
+    const tool = imageTool(ctx, { secret: activeSecret, get, refresh: update, signal, config })
+    const images =
+      config.imageTools !== false && ctx.tool && ctx.session?.form
+        ? await ctx.tool.transform((editor) => {
+            editor.add(tool)
+          })
+        : undefined
     async function watchCredentials() {
       const changes = ctx.event.subscribe({ types: ["credential.updated", "credential.switched"], signal })
       for await (const change of changes) {
@@ -230,7 +238,13 @@ export default Plugin.define({
     return async () => {
       lifetime.abort()
       clearInterval(timer)
-      await Promise.all([registration.dispose(), auth.dispose(), source.dispose(), mcp?.dispose()])
+      await Promise.all([
+        registration.dispose(),
+        auth.dispose(),
+        source.dispose(),
+        mcp?.dispose(),
+        images?.dispose(),
+      ])
     }
   },
 })

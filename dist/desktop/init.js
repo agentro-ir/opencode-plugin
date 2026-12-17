@@ -30,6 +30,8 @@ function mediaFacts(m) {
   return [
     m.endpoint && m.endpoint + (m.async ? " \xB7 async" : ""),
     m.operations?.join(" \xB7 "),
+    m.ratios?.length && "Aspect ratios \xB7 " + m.ratios.join(", "),
+    m.resolutions?.length && "Resolutions \xB7 " + m.resolutions.join(", "),
     m.durations?.length && "Durations (seconds) \xB7 " + m.durations.join(", "),
     ...(m.tiers ?? []).map((t) => t.label + " \xB7 " + format.format(t.price) + " Toman / " + t.unit),
     m.cacheHit != null && "Cache hit rate \xB7 " + format.format(m.cacheHit) + "%"
@@ -474,6 +476,14 @@ module.exports = plugin.defineWindow((ctx) => {
     const selected = active?.providerId === "agentro" && active.modelId === m.id;
     const starred = favorites.Get().includes(m.id);
     const details = expanded === m.id;
+    const op = current()?.preferences?.imageTools ? m.imageAction : void 0;
+    const draft = () => {
+      if (!op || !composer.Active()) return;
+      composer.InsertText(
+        (composer.Text() ? " " : "") + "Use agentro_image with " + m.id + " to " + (op === "edit" ? "edit [workspace image path] as follows: " : "generate an image of ")
+      );
+      composer.Focus();
+    };
     return ui2.col({ gap: 9, pad: 12, fill: selected ? "surface-selected" : "surface-1", radius: 10 }, [
       ui2.row({ gap: 9, align: "center" }, [
         logo(m),
@@ -500,7 +510,13 @@ module.exports = plugin.defineWindow((ctx) => {
         weight: "medium"
       }),
       row(
-        ui2.button({
+        op ? ui2.button({
+          text: op === "edit" ? "Draft edit" : "Draft image",
+          variant: "outline",
+          disabled: !composer.Active() || current()?.auth !== "connected" || !!current()?.preferences?.mediaMaxCostToman,
+          onPress: draft,
+          help: "Insert an editable request into chat. Nothing is sent."
+        }) : ui2.button({
           text: selected ? "Selected" : m.selectable ? "Use model" : "Catalog only",
           variant: selected ? "neutral" : "outline",
           disabled: !!selected || !m.selectable || current()?.auth !== "connected" || !composer.Active(),
@@ -515,6 +531,9 @@ module.exports = plugin.defineWindow((ctx) => {
         }),
         ui2.spacer(),
         m.offers === 0 ? tag("No offers") : m.discount ? tag(m.discount + "% off", true) : ui2.spacer()
+      ),
+      op && details && caption(
+        current()?.preferences?.mediaMaxCostToman ? "Image requests cannot enforce the configured spending cap." : "Draft in chat, then review pricing before approving one image."
       ),
       details && modelDetails(m)
     ]);
@@ -620,7 +639,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const terms = editor.Text().toLowerCase().trim().split(/\s+/);
     const stars = favorites.Get();
     const models = (current()?.models ?? []).filter((m) => {
-      if (filter === "Chat" && !m.selectable || filter === "New" && !recent(m, system.Now()) || filter === "Starred" && !stars.includes(m.id))
+      if (filter === "Chat" && !m.selectable || filter === "Images" && m.modality !== "image" || filter === "New" && !recent(m, system.Now()) || filter === "Starred" && !stars.includes(m.id))
         return false;
       const text = [
         m.name,
@@ -667,7 +686,7 @@ module.exports = plugin.defineWindow((ctx) => {
           clearable: true
         }),
         row(
-          ...["Chat", "Starred", "New", "All"].map(
+          ...["Chat", "Images", "Starred", "New", "All"].map(
             (name) => button(
               name,
               () => {
