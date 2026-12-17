@@ -1,5 +1,7 @@
 import {
   Activity,
+  Sparkles,
+  Bell,
   ArrowDownLeft,
   ArrowUpRight,
   Check,
@@ -21,7 +23,7 @@ import { Usage } from "./usage"
 import { editPath, preferences } from "../settings"
 import type { Context, PanelProps, Persisted } from "@opencode/plugin/gui"
 import { AgentRo } from "../rpc"
-import { marketSorts, marketFacts, highlight } from "../market"
+import { recent, mediaFacts, playgroundPath, marketSorts, marketFacts, highlight } from "../market"
 import { createEffect, onCleanup, createMemo, createSignal, For, Show } from "solid-js"
 import type { Model, State } from "../types"
 
@@ -98,9 +100,20 @@ export function Explorer(props: Props) {
     const terms = query().trim().toLowerCase().split(/\s+/)
     const rank = order[sort() as keyof typeof order]
     const filtered = (ranked() ?? props.state?.models ?? []).filter((m) => {
+      if (filter() === "New" && !recent(m)) return false
       if (filter() === "Chat" && !m.selectable) return false
       if (filter() === "Starred" && !favorite(m.id)) return false
-      const text = [m.id, m.name, m.creator, m.modality, ...m.features, ...m.parameters, m.zdr ? "zdr" : ""]
+      const text = [
+        m.id,
+        m.name,
+        m.creator,
+        m.modality,
+        ...m.features,
+        m.endpoint,
+        ...(m.operations ?? []),
+        ...m.parameters,
+        m.zdr ? "zdr" : "",
+      ]
         .join(" ")
         .toLowerCase()
       return terms.every((term) => text.includes(term))
@@ -249,6 +262,20 @@ export function Explorer(props: Props) {
         </div>
       </div>
       <div class="ar-tools">
+        <div class="ar-actions ar-updates">
+          <button onClick={() => props.open("/?updates=models")}>
+            <Sparkles />
+            New models
+          </button>
+          <button onClick={() => props.open("/?updates=notices")}>
+            <Bell />
+            Public notices
+          </button>
+          <button onClick={() => props.open("/app?updates=notices")}>
+            <Bell />
+            My notices
+          </button>
+        </div>
         <label class="ar-search">
           <Search />
           <input
@@ -259,17 +286,27 @@ export function Explorer(props: Props) {
           />
         </label>
         <div class="ar-filters">
-          <For each={["Chat", "Starred", "All"]}>
+          <For each={["Chat", "Starred", "New", "All"]}>
             {(name) => (
               <button aria-pressed={filter() === name} onClick={() => show(name)}>
-                {name === "Chat" ? <MessageSquare /> : name === "Starred" ? <Star /> : <Layers />}
+                {name === "Chat" ? (
+                  <MessageSquare />
+                ) : name === "Starred" ? (
+                  <Star />
+                ) : name === "New" ? (
+                  <Sparkles />
+                ) : (
+                  <Layers />
+                )}
                 {name}
               </button>
             )}
           </For>
         </div>
         <div class="ar-line ar-note">
-          <span>{models().length} models</span>
+          <span>
+            {models().length} models{filter() === "New" ? " · 30 days" : ""}
+          </span>
           <label class="ar-sort ar-end">
             <ListFilter />
             <select aria-label="Sort models by" onChange={(e) => sortBy(e.currentTarget.value as Sort)}>
@@ -350,6 +387,7 @@ export function Explorer(props: Props) {
               </div>
               <Show when={m.unitPrice != null && m.unit}>
                 <p>
+                  {m.startingPrice ? "From " : ""}
                   {money(m.unitPrice!)} / {m.unit}
                 </p>
               </Show>
@@ -415,6 +453,16 @@ export function Explorer(props: Props) {
                 </Show>
                 <Show when={m.cachePrice != null}>
                   <p>Cache read {money(m.cachePrice!)} / 1M tokens</p>
+                </Show>
+                <Show when={m.cacheWritePrice != null}>
+                  <p>Cache write {money(m.cacheWritePrice!)} / 1M tokens</p>
+                </Show>
+                <For each={mediaFacts(m)}>{(fact) => <p>{fact}</p>}</For>
+                <Show when={m.playground}>
+                  <button onClick={() => props.open(playgroundPath(m))}>
+                    <ExternalLink />
+                    Image Playground
+                  </button>
                 </Show>
                 <For each={Object.values(marketFacts(m)).filter(Boolean)}>{(fact) => <p>{fact}</p>}</For>
                 <p>{[...m.features, ...(m.zdr ? ["Zero data retention available"] : [])].join(" · ")}</p>

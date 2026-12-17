@@ -4,6 +4,7 @@ import { z } from "zod"
 import type { Entry } from "./catalog"
 
 export const options = z.object({
+  mcp: z.boolean().optional(),
   routing: z.enum(["fastest", "balanced", "cheapest"]).optional(),
   minDiscount: z.int().min(0).max(100).default(0),
   zdr: z.boolean().default(false),
@@ -55,7 +56,13 @@ export function inventory(entries: Entry[], preferred?: string): Model.Info[] {
         providerID: id,
         type,
         name: m.name,
-        capabilities: { tools: m.features.includes("tools"), input: inputs, output: outputs },
+        capabilities: {
+          temperature:
+            type === "chat" && m.parameters.length ? m.parameters.includes("temperature") : undefined,
+          tools: m.features.includes("tools"),
+          input: inputs,
+          output: outputs,
+        },
         variants,
         compatibility:
           type === "chat"

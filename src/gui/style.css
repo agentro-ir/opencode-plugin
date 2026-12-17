@@ -520,3 +520,17 @@
   overflow-wrap: anywhere;
   max-width: 30ch;
 }
+
+.ar-explorer .ar-updates {
+  flex-wrap: wrap;
+}
+.ar-explorer .ar-updates button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@container (max-width:330px) {
+  .ar-explorer .ar-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

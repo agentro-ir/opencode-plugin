@@ -1,3 +1,4 @@
+import { recent } from "../src/market"
 import { expect, test } from "bun:test"
 import plugin from "../src/tui"
 import type { Model, State } from "../src/types"
@@ -150,6 +151,8 @@ test("terminal registers the native slots and commands, changes a variant and un
     expect(slots).toEqual(["prompt.footer.status", "home.footer.status", "sidebar.content"])
     await commands.get("agentro-balance")!()
     expect(messages.pop()).toBe("report")
+    await commands.get("agentro-updates")!()
+    expect(messages.pop()).toBe("report")
     await commands.get("agentro-key")!()
     expect(messages.pop()).toBe("report")
     choice = "credits"
@@ -174,4 +177,15 @@ test("market descriptions keep zero values and distinguish missing scores", () =
   expect(modelOptions([{ ...chat, inputPrice: 100, outputPrice: 300 }], "best_price")[0]?.description).toBe(
     "103 Toman / 1M",
   )
+})
+
+test("recent listings exclude future, unavailable and old models", () => {
+  const now = 1800000000
+  for (const [age, offers, expected] of [
+    [-1, 1, false],
+    [0, 0, false],
+    [30 * 86400, 1, true],
+    [30 * 86400 + 1, 1, false],
+  ] as const)
+    expect(recent({ ...chat, addedAt: now - age, offers }, now * 1000)).toBe(expected)
 })

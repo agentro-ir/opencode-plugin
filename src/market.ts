@@ -46,3 +46,20 @@ export function highlight(m: Model, sort?: MarketSort) {
       : "Date unavailable"
   if (Object.hasOwn(facts, key)) return facts[key as keyof typeof facts] ?? "Not reported"
 }
+
+export function recent(m: Model, now = Date.now()) {
+  const age = now / 1000 - (m.addedAt ?? 0)
+  return m.addedAt != null && age >= 0 && age <= 30 * 86400 && m.offers !== 0
+}
+export function playgroundPath(m: Model) {
+  return "/app/playground?model=" + encodeURIComponent(m.id)
+}
+export function mediaFacts(m: Model) {
+  return [
+    m.endpoint && m.endpoint + (m.async ? " · async" : ""),
+    m.operations?.join(" · "),
+    m.durations?.length && "Durations (seconds) · " + m.durations.join(", "),
+    ...(m.tiers ?? []).map((t) => t.label + " · " + format.format(t.price) + " Toman / " + t.unit),
+    m.cacheHit != null && "Cache hit rate · " + format.format(m.cacheHit) + "%",
+  ].filter(Boolean)
+}

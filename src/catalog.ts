@@ -35,18 +35,42 @@ const row = z.object({
       unit: z.string(),
       input_toman: numeric,
       output_toman: numeric,
+      cache_write_toman: numeric.nonnegative().nullish().catch(undefined),
       cache_read_toman: numeric,
       best_discount_pct: numeric,
       alternate: rates.optional().catch(undefined),
     }),
     media: z
-      .object({ unit: z.string(), per_unit_toman: numeric, endpoint: z.string(), async: z.boolean() })
+      .object({
+        unit: z.string(),
+        per_unit_toman: numeric,
+        unit_seconds: z.int().positive().optional().catch(undefined),
+        endpoint: z.string(),
+        async: z.boolean(),
+      })
       .nullish(),
   }),
 })
 export const feed = z.object({ data: z.array(row) })
 const metrics = z.object({
   slug: z.string(),
+  playground: z.boolean().nullish().catch(undefined),
+  cache_hit_rate_pct: optional.catch(undefined),
+  media: z
+    .object({
+      endpoint: z.string(),
+      per_unit_toman: numeric.nonnegative().optional(),
+      operations: strings.nullish(),
+      durations: z.array(z.int().positive()).nullish(),
+      by_resolution: z
+        .array(z.object({ resolution: z.string(), per_unit_toman: numeric.nonnegative() }))
+        .nullish(),
+      by_duration: z
+        .array(z.object({ seconds: z.int().positive(), per_clip_toman: numeric.nonnegative() }))
+        .nullish(),
+    })
+    .nullish()
+    .catch(undefined),
   supported_parameters: strings.nullish(),
   ttft_p50_ms: optional,
   tps_p50: optional,
@@ -74,12 +98,45 @@ export interface Entry {
   rates?: z.infer<typeof rates>
 }
 
-export function entries(catalog: Catalog): Entry[] {
+// The gateway truncates to whole Toman. Only refine a matching quote with market decimals.
+function tokenPrice(whole: number, detailed?: number | null) {
+  return detailed != null && Math.floor(detailed) === whole ? detailed : whole
+}
+
+export function entries(catalog: Catalog, rows = catalog.rows): Entry[] {
   const stats = new Map(catalog.stats.map((m) => [m.slug, m]))
-  return catalog.rows.map(({ id, agentro: m }) => {
+  return rows.map(({ id, agentro: m }) => {
     const s = stats.get(id)
     const p = m.pricing
     const features = m.supported_features ?? []
+    const endpoint = m.media?.endpoint
+    // Scoped and sorted rows can be newer than the market snapshot. Zero is
+    // also used for tier-only media, where there is no base quote to compare.
+    const base = m.media?.per_unit_toman
+    const capabilities = s?.media?.endpoint === endpoint ? s?.media : undefined
+    const media =
+      capabilities && (capabilities.per_unit_toman ?? 0) === base && (base !== 0 || rows === catalog.rows)
+        ? capabilities
+        : undefined
+    const unit = m.media?.unit.replace(/^per_/, "").replaceAll("_", " ") || "unit"
+    const tiers = [
+      ...(media?.by_resolution ?? []).map((t) => ({ label: t.resolution, price: t.per_unit_toman, unit })),
+      ...(media?.by_duration ?? []).map((t) => ({
+        label: t.seconds + "s",
+        price: t.per_clip_toman,
+        unit: "clip",
+      })),
+    ].filter((t) => t.price > 0)
+    // Duration tiers quote whole clips. Compare only prices in the same unit.
+    const perClip =
+      !!media?.by_duration?.length && (unit === "generation" || (!base && !media.by_resolution?.length))
+    const displayUnit = perClip ? "clip" : unit
+    const prices = tiers
+      .filter((t) => t.unit === displayUnit || (perClip && t.unit === "generation"))
+      .map((t) => t.price)
+    if (base && base > 0) prices.push(base)
+    const tokenPriced = !m.media && p.unit === "per_1m_tokens"
+    const quote = rows === catalog.rows ? s : undefined
     const selectable =
       m.modality === "text" &&
       features.includes("streaming") &&
@@ -93,11 +150,11 @@ export function entries(catalog: Catalog): Entry[] {
           ? "decision"
           : m.media?.async
             ? undefined
-            : m.media?.endpoint === "/v1/images/generations"
+            : endpoint === "/v1/images/generations"
               ? "image"
-              : m.media?.endpoint === "/v1/audio/transcriptions"
+              : endpoint === "/v1/audio/transcriptions"
                 ? "transcription"
-                : m.media?.endpoint === "/v1/audio/speech"
+                : endpoint === "/v1/audio/speech"
                   ? "speech"
                   : undefined
     const model: Model = {
@@ -109,6 +166,13 @@ export function entries(catalog: Catalog): Entry[] {
       selectable,
       features,
       parameters: s?.supported_parameters ?? [],
+      endpoint: endpoint ?? undefined,
+      async: m.media?.async,
+      playground: m.modality === "image" && s?.playground === true,
+      operations: capabilities?.operations ?? undefined,
+      durations: capabilities?.durations ?? undefined,
+      tiers: tiers.length ? tiers : undefined,
+      cacheHit: s?.cache_hit_rate_pct ?? undefined,
       context: m.context_length || undefined,
       output: m.max_output_tokens || undefined,
       discount: p.best_discount_pct,
@@ -121,16 +185,21 @@ export function entries(catalog: Catalog): Entry[] {
       requests24h: m.requests_24h ?? undefined,
       intelligence: m.intelligence_index ?? undefined,
       trend: m.trending_score ?? undefined,
-      ...(p.unit === "per_1m_tokens"
+      ...(tokenPriced
         ? {
-            inputPrice: s?.input_price_per_1m_toman ?? p.input_toman,
-            outputPrice: s?.output_price_per_1m_toman ?? p.output_toman,
-            cachePrice: s?.cache_read_price_per_1m_toman ?? p.cache_read_toman,
+            inputPrice: tokenPrice(p.input_toman, quote?.input_price_per_1m_toman),
+            outputPrice: tokenPrice(p.output_toman, quote?.output_price_per_1m_toman),
+            cacheWritePrice: p.cache_write_toman || undefined,
+            cachePrice: tokenPrice(p.cache_read_toman, quote?.cache_read_price_per_1m_toman),
           }
         : m.media
           ? {
-              unitPrice: m.media.per_unit_toman,
-              unit: m.media.unit.replace(/^per_/, "").replaceAll("_", " "),
+              startingPrice: !media || new Set(prices).size > 1,
+              unitPrice: prices.length ? Math.min(...prices) : undefined,
+              unit:
+                m.media.unit_seconds && !tiers.length
+                  ? displayUnit + " (" + m.media.unit_seconds + "s)"
+                  : displayUnit,
             }
           : {}),
     }
@@ -139,7 +208,7 @@ export function entries(catalog: Catalog): Entry[] {
       type,
       inputs: (m.input_modalities ?? ["text"]).map((i) => (i === "file" ? "pdf" : i)),
       outputs: m.output_modalities ?? ["text"],
-      rates: p.unit === "per_1m_tokens" ? p.alternate : undefined,
+      rates: tokenPriced ? p.alternate : undefined,
     }
   })
 }

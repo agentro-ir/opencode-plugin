@@ -1,3 +1,4 @@
+import { Mcp } from "@opencode/schema/mcp"
 import { z } from "zod"
 import { Plugin } from "@opencode/plugin"
 import { cache, entries, feed, page, wallet, type Catalog } from "./catalog"
@@ -49,18 +50,45 @@ export default Plugin.define({
     let catalog: Catalog = saved.data ?? { rows: [], stats: [], updatedAt: "" }
     let data = entries(catalog)
     let catalogError: string | undefined
-    const stale = () => !catalog.updatedAt || Date.now() - Date.parse(catalog.updatedAt) > ttl
+    let retryAt = 0
+    const stale = () =>
+      retryAt
+        ? Date.now() >= retryAt
+        : !catalog.updatedAt || Date.now() - Date.parse(catalog.updatedAt) >= ttl
     async function sync() {
       try {
         const { data: rows } = feed.parse(await get("/v1/models?currency=USD", signal))
         if (!rows.length) throw new Error()
         const stats = await markets(signal).catch(() => undefined)
         signal.throwIfAborted()
+        retryAt = stats ? 0 : Date.now() + 60_000
         catalogError = stats ? undefined : "Live market metrics unavailable. Some figures may be stale."
-        catalog = { rows, stats: stats ?? catalog.stats, updatedAt: new Date().toISOString() }
+        catalog = {
+          rows,
+          stats:
+            stats ??
+            catalog.stats.map(
+              ({
+                input_price_per_1m_toman,
+                output_price_per_1m_toman,
+                cache_read_price_per_1m_toman,
+                media,
+                ...facts
+              }) => ({
+                ...facts,
+                media: media && {
+                  endpoint: media.endpoint,
+                  operations: media.operations,
+                  durations: media.durations,
+                },
+              }),
+            ),
+          updatedAt: stats ? new Date().toISOString() : catalog.updatedAt,
+        }
         data = entries(catalog)
         if (stats) await ctx.storage.set(key, JSON.parse(JSON.stringify(catalog))).catch(() => undefined)
       } catch {
+        retryAt = Date.now() + 60_000
         catalogError = "Catalog unavailable. Check your connection and refresh."
       }
     }
@@ -68,11 +96,36 @@ export default Plugin.define({
     if (!data.length) await sync()
     // Key-scoped ranks can differ from public ranks. Keep them out of persistent storage.
     let scoped: Catalog["rows"] | undefined
-    const visible = () => (scoped ? entries({ ...catalog, rows: scoped }) : data)
+    let paired = false
+    const visible = () =>
+      scoped ? (paired ? entries({ ...catalog, rows: scoped }) : entries(catalog, scoped)) : data
     const source = await ctx.provider.transform((editor) => {
       if (!editor.get("agentro"))
         editor.add({ info: provider(config), models: inventory(visible(), config.defaultModel) })
     })
+    const mcp = config.mcp
+      ? await ctx.mcp.transform((editor) => {
+          const url = "https://mcp.agentro.ir/"
+          if (
+            editor.get("agentro") ||
+            editor
+              .list()
+              .some(
+                ([, server]) =>
+                  server.type === "remote" && server.url.replace(/\/+$/, "") === "https://mcp.agentro.ir",
+              )
+          )
+            return
+          editor.set(
+            "agentro",
+            Mcp.RemoteConfig.make({
+              type: "remote",
+              url,
+              oauth: Mcp.OAuthConfig.make({ scope: "catalog:read account:read" }),
+            }),
+          )
+        })
+      : undefined
     const auth = await ctx.integration.transform((editor) => {
       editor.method.update({
         integrationID: "agentro",
@@ -122,6 +175,7 @@ export default Plugin.define({
       const refresh = force || stale()
       const before = scoped
       const [profile] = await Promise.all([account(refresh), refresh ? sync() : undefined])
+      if (refresh || before !== scoped) paired = refresh && !catalogError && before !== scoped
       if ((refresh || before !== scoped) && !signal.aborted) await ctx.provider.reload()
       return JSON.parse(
         JSON.stringify({
@@ -149,7 +203,7 @@ export default Plugin.define({
         const secret = await activeSecret()
         const rows = feed.parse(await get("/v1/models?currency=USD&sort=" + sort, signal, secret)).data
         if (secret !== (await activeSecret())) throw Error("Connection changed")
-        return JSON.parse(JSON.stringify({ models: entries({ ...catalog, rows }).map((e) => e.model) }))
+        return JSON.parse(JSON.stringify({ models: entries(catalog, rows).map((e) => e.model) }))
       },
       refresh: async () => {
         const result = await load(true)
@@ -168,11 +222,13 @@ export default Plugin.define({
     }
     void watchCredentials().catch(() => undefined)
     void update().catch(() => undefined)
-    const timer = setInterval(() => void update().catch(() => undefined), ttl)
+    const timer = setInterval(() => {
+      if (stale()) void update().catch(() => undefined)
+    }, 60_000)
     return async () => {
       lifetime.abort()
       clearInterval(timer)
-      await Promise.all([registration.dispose(), auth.dispose(), source.dispose()])
+      await Promise.all([registration.dispose(), auth.dispose(), source.dispose(), mcp?.dispose()])
     }
   },
 })

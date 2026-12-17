@@ -13,11 +13,20 @@ export interface Model {
   parameters: string[]
   context?: number
   output?: number
+  startingPrice?: boolean
   unitPrice?: number
   unit?: string
   inputPrice?: number
   outputPrice?: number
   cachePrice?: number
+  cacheWritePrice?: number
+  cacheHit?: number
+  endpoint?: string
+  async?: boolean
+  playground?: boolean
+  operations?: string[]
+  durations?: number[]
+  tiers?: { label: string; price: number; unit: string }[]
   discount?: number
   uptime?: number
   ttft?: number

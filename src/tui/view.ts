@@ -1,4 +1,4 @@
-import { marketFacts, highlight, type MarketSort } from "../market"
+import { mediaFacts, playgroundPath, marketFacts, highlight, type MarketSort } from "../market"
 import type { Model, State } from "../types"
 
 const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 })
@@ -52,6 +52,7 @@ export function details(m: Model, state: State) {
   const prices = [
     m.inputPrice !== undefined && `Input  ${toman(m.inputPrice)}`,
     m.outputPrice !== undefined && `Output ${toman(m.outputPrice)}`,
+    m.cacheWritePrice !== undefined && `Cache write ${toman(m.cacheWritePrice)}`,
     m.cachePrice !== undefined && `Cached ${toman(m.cachePrice)}`,
   ].filter(Boolean)
   return [
@@ -60,10 +61,14 @@ export function details(m: Model, state: State) {
       m.context !== undefined && `${number.format(m.context)} context`,
       m.output !== undefined && `${number.format(m.output)} max output`,
     ),
+    ...mediaFacts(m),
+    m.playground && "Image Playground · https://agentro.ir" + playgroundPath(m),
     m.features.join(" · "),
     m.zdr && "Zero data retention available",
     market(m),
-    m.unitPrice !== undefined && m.unit && `${toman(m.unitPrice)} per ${m.unit}`,
+    m.unitPrice !== undefined &&
+      m.unit &&
+      `${m.startingPrice ? "From " : ""}${toman(m.unitPrice)} per ${m.unit}`,
     m.ttft !== undefined && `First token ${number.format(m.ttft)} ms`,
     ...Object.values(marketFacts(m)),
     m.addedAt && "Added " + highlight(m, "recently_added"),
@@ -84,7 +89,7 @@ function sortedMetric(m: Model, sort?: MarketSort) {
   if (sort === "discount" || sort === "discount_asc")
     return m.discount == null ? "Not reported" : number.format(m.discount) + "% off"
   if (sort === "price_asc" || sort === "price_desc" || sort === "best_price") {
-    if (m.unitPrice != null) return toman(m.unitPrice) + " / " + m.unit
+    if (m.unitPrice != null) return (m.startingPrice ? "From " : "") + toman(m.unitPrice) + " / " + m.unit
     const price =
       sort === "best_price" && m.inputPrice != null && m.outputPrice != null
         ? 0.985 * m.inputPrice + 0.015 * m.outputPrice
@@ -116,7 +121,17 @@ export function search(models: Model[], query: string) {
   return new Set(
     models
       .filter((m) => {
-        const text = [m.id, m.name, m.creator, m.modality, ...m.features, m.selectable ? "chat" : "catalog"]
+        const text = [
+          m.id,
+          m.name,
+          m.creator,
+          m.modality,
+          ...m.features,
+          m.endpoint,
+          ...(m.operations ?? []),
+          ...m.parameters,
+          m.selectable ? "chat" : "catalog",
+        ]
           .join(" ")
           .toLowerCase()
         return words.every((word) => text.includes(word))

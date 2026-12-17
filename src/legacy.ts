@@ -54,7 +54,7 @@ export default {
               limit: { context: m.context, output: m.output },
               tool_call: m.features.includes("tools"),
               reasoning: m.features.includes("reasoning"),
-              attachment: inputs.includes("image"),
+              attachment: inputs.includes("image") || inputs.includes("pdf"),
               modalities: { input: inputs, output: outputs },
               cost: rates && {
                 input: rates.input,

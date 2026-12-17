@@ -6,12 +6,31 @@ import { row, metrics, balance } from "../test/fixture"
 
 const root = mkdtempSync(join(tmpdir(), "agentro-smoke-"))
 const plugin = join(root, "plugin")
+let discoveries = 0
 const requests: Array<{ key: string | null; body: any; routing: string | null }> = []
 const server = Bun.serve({
   hostname: "127.0.0.1",
   port: 0,
   async fetch(req) {
     switch (new URL(req.url).pathname) {
+      case "/": {
+        if (req.method !== "POST") return new Response(null, { status: 405 })
+        const { id, method, params } = await req.json()
+        if (method === "tools/list") discoveries++
+        if (id == null) return new Response(null, { status: 202 })
+        return Response.json({
+          jsonrpc: "2.0",
+          id,
+          result:
+            method === "initialize"
+              ? {
+                  protocolVersion: params.protocolVersion,
+                  serverInfo: { name: "agentro", version: "1" },
+                  capabilities: { tools: {} },
+                }
+              : { tools: [] },
+        })
+      }
       case "/v1/models":
         return Response.json({ data: [row, { ...row, id: "second-chat", created: row.created + 86400 }] })
       case "/api/models":
@@ -83,16 +102,28 @@ try {
     const path = join(plugin, "src", file)
     const source = await Bun.file(path).text()
     assert(source.includes("https://agentro.ir"))
-    await Bun.write(path, source.replaceAll("https://agentro.ir", server.url.origin))
+    await Bun.write(
+      path,
+      source
+        .replaceAll("https://agentro.ir", server.url.origin)
+        .replaceAll("https://mcp.agentro.ir", server.url.origin),
+    )
   }
   await Bun.write(
     root + "/config/opencode/opencode.json",
     JSON.stringify({ plugins: [{ package: plugin, options: { routing: "balanced" } }] }),
   )
+  await run(["models"])
+  assert.equal(discoveries, 0)
+  await Bun.write(
+    root + "/config/opencode/opencode.json",
+    JSON.stringify({ plugins: [{ package: plugin, options: { routing: "balanced", mcp: true } }] }),
+  )
   for (const value of [
     { type: "key", key: "example-key" },
     { type: "oauth", methodID: "browser", access: "example-browser", refresh: "", expires: 8640000000000000 },
   ]) {
+    discoveries = 0
     requests.length = 0
     rmSync(root + "/data", { recursive: true, force: true })
     await run(
@@ -110,6 +141,7 @@ try {
     const catalog = await run(["models"])
     assert.match(catalog, /agentro\/example-chat/)
     assert.match(catalog, /agentro\/second-chat/)
+    assert(discoveries > 0, "MCP tool discovery missing")
     const output = await run([
       "run",
       "--format",

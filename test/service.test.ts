@@ -13,6 +13,7 @@ test("credential switches filter inventory, stale catalogs survive and RPC/stora
   const original = globalThis.fetch
   let credential: string | undefined
   let offline = false
+  let marketDown = false
   let saved: unknown
   const sorts: string[] = []
   let handlers!: {
@@ -26,7 +27,28 @@ test("credential switches filter inventory, stale catalogs survive and RPC/stora
   const restricted = { ...row, id: "restricted" }
   const registration = { dispose: async () => {} }
   const host = {
-    options: {},
+    options: { mcp: true },
+    mcp: {
+      transform: async (fn: Function) => {
+        const servers = new Map()
+        const editor = {
+          get: servers.get.bind(servers),
+          list: () => [...servers],
+          set: servers.set.bind(servers),
+        }
+        servers.set("custom", { type: "remote", url: "https://mcp.agentro.ir" })
+        fn(editor)
+        expect(servers.size).toBe(1)
+        servers.clear()
+        fn(editor)
+        expect(servers.get("agentro")).toMatchObject({
+          type: "remote",
+          url: "https://mcp.agentro.ir/",
+          oauth: { scope: "catalog:read account:read" },
+        })
+        return registration
+      },
+    },
     storage: {
       get: async () => undefined,
       set: async (_: string, v: unknown) => {
@@ -81,7 +103,12 @@ test("credential switches filter inventory, stale catalogs survive and RPC/stora
         expect(url.searchParams.get("usage")).toBe("7d")
         return Response.json({ ...balance, key_id: 12, usage })
       }
-      if (url.pathname === "/api/models") return Response.json({ data: [metrics], meta: { last_page: 1 } })
+      if (url.pathname === "/api/models" && marketDown) throw Error("offline")
+      if (url.pathname === "/api/models")
+        return Response.json({
+          data: [{ ...metrics, cache_hit_rate_pct: 12, input_price_per_1m_toman: 1500.87 }],
+          meta: { last_page: 1 },
+        })
       const sort = url.searchParams.get("sort")
       if (sort) sorts.push(sort)
       const scoped = {
@@ -135,6 +162,15 @@ test("credential switches filter inventory, stale catalogs survive and RPC/stora
     expect(inventory()).toEqual([row.id])
     expect(JSON.stringify({ saved, state })).not.toContain(credential)
     expect(reloads).toBeGreaterThan(0)
+    expect((await handlers.refresh()).models[0].inputPrice).toBe(1500.87)
+    expect((await handlers.sort({ sort: "name_asc" })).models[0].inputPrice).toBe(1500)
+    marketDown = true
+    const degraded = await handlers.refresh()
+    expect(degraded.models[0].inputPrice).toBe(row.agentro.pricing.input_toman)
+    expect(degraded.models[0].cacheHit).toBe(12)
+    expect(degraded.catalogError).toBeTruthy()
+    marketDown = false
+    expect((await handlers.refresh()).models[0].inputPrice).toBe(1500.87)
     offline = true
     const stale = await handlers.refresh()
     expect(stale.catalogError).toBeTruthy()

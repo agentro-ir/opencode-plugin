@@ -3,7 +3,7 @@ import { useTerminalDimensions } from "@opentui/solid"
 import { Plugin } from "@opencode/plugin/tui"
 import { createSignal, Show } from "solid-js"
 import { keyReport } from "./settings"
-import { marketSorts, type MarketSort } from "./market"
+import { recent, marketSorts, type MarketSort } from "./market"
 import { AgentRo } from "./rpc"
 import type { State } from "./types"
 import { balanceReport, details, market, modelOptions, search, status } from "./tui/view"
@@ -188,6 +188,29 @@ export default Plugin.define({
       mode: "global",
       commands: [
         { id: "agentro.models", title: "◇ Browse models", slash: { name: "agentro" }, run: () => browse() },
+        {
+          id: "agentro.updates",
+          title: "◇ New models and notices",
+          slash: { name: "agentro-updates" },
+          run: async () => {
+            const data = state() ?? (await read("list"))
+            const names = data?.models
+              .filter((m) => recent(m))
+              .sort((a, b) => b.addedAt! - a.addedAt!)
+              .map((m) => m.name + " · " + m.id)
+            report(
+              "◇ New models and notices",
+              [
+                "Public notices · https://agentro.ir/?updates=notices",
+                "My notices · https://agentro.ir/app?updates=notices",
+                "New models · https://agentro.ir/?updates=models",
+                "",
+                "Last 30 days",
+                ...(names?.length ? names : ["No recent models in this catalog."]),
+              ].join("\n"),
+            )
+          },
+        },
         { id: "agentro.sort", title: "◇ Sort models", slash: { name: "agentro-sort" }, run: sortedBrowse },
         {
           id: "agentro.balance",

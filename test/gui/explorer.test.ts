@@ -41,6 +41,8 @@ const state: State = {
       modality: "image",
       unit: "image",
       unitPrice: 75,
+      playground: true,
+      addedAt: Math.floor(Date.now() / 1000),
     },
   ],
 }
@@ -332,4 +334,19 @@ test("cancel while the browser is starting prevents opening the URL", async () =
   expect(calls).toContain("cancel")
   expect(calls).not.toContain("https://agentro.ir/oauth/authorize?test")
   expect(button("Sign in with AgentRo")).toBeDefined()
+})
+
+test("new models and notices open fixed AgentRo destinations", async () => {
+  const { button, calls } = await mount()
+  button("New").click()
+  expect(button("Canvas").disabled).toBe(true)
+  expect(button("Model One")).toBeUndefined()
+  for (const label of ["Image Playground", "New models", "Public notices", "My notices"])
+    button(label).click()
+  expect(calls).toEqual([
+    "https://agentro.ir/app/playground?model=canvas",
+    "https://agentro.ir/?updates=models",
+    "https://agentro.ir/?updates=notices",
+    "https://agentro.ir/app?updates=notices",
+  ])
 })
