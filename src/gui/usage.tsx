@@ -1,3 +1,4 @@
+import { price } from "../money"
 import { Activity, ChartColumn, ChevronDown, Coins, Layers } from "lucide-solid"
 import { createMemo, createSignal, For, Show } from "solid-js"
 import type { UsageDay } from "../types"
@@ -13,7 +14,9 @@ const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFra
 const date = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" })
 const weekday = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "UTC" })
 const value = (amount: number, metric: Metric) =>
-  number.format(amount) + " " + (metric === "spend" ? "Toman" : amount === 1 ? metric.slice(0, -1) : metric)
+  (metric === "spend" ? price(amount) : number.format(amount)) +
+  " " +
+  (metric === "spend" ? "Toman" : amount === 1 ? metric.slice(0, -1) : metric)
 
 export function Usage(props: { days: UsageDay[]; daily?: number }) {
   const [metric, setMetric] = createSignal<Metric>("spend")
@@ -45,7 +48,7 @@ export function Usage(props: { days: UsageDay[]; daily?: number }) {
               >
                 <m.icon />
                 {m.label}
-                <b>{compact.format(total(m.id))}</b>
+                <b>{m.id === "spend" ? price(total(m.id)) : compact.format(total(m.id))}</b>
               </button>
             )}
           </For>
@@ -81,7 +84,7 @@ export function Usage(props: { days: UsageDay[]; daily?: number }) {
           <div class="ar-line">
             <span>Today’s cap</span>
             <b>
-              {number.format(today().spend)} / {number.format(props.daily!)} Toman
+              {price(today().spend)} / {price(props.daily!)} Toman
             </b>
           </div>
           <div>

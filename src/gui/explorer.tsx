@@ -1,3 +1,4 @@
+import { price, money } from "../money"
 import {
   Activity,
   Sparkles,
@@ -28,8 +29,7 @@ import { createEffect, onCleanup, createMemo, createSignal, For, Show } from "so
 import type { Model, State } from "../types"
 
 const format = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 })
-const price = (n: number) => (n > 0 && n < 0.01 ? "<0.01" : format.format(n))
-export const money = (n: number) => price(n) + " Toman"
+export { money }
 interface Props {
   login: () => import("solid-js").JSX.Element
   panel: PanelProps

@@ -19,7 +19,7 @@ Run `opencode --version` and `opencode plugin --help` first. Choose **one** of t
 Tested on 1.19.6. Use the global flag so the plugin is available outside the current project.
 
 ```sh
-opencode plugin --global 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.8.1'
+opencode plugin --global 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.8.2'
 opencode auth login --provider agentro --method browser
 ```
 
@@ -32,7 +32,7 @@ For an existing key, use `opencode auth login --provider agentro --method 'API k
 Tested on 2.6.1. Install the prebuilt Desktop panel and terminal plugin globally.
 
 ```sh
-opencode plugin add 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.8.1'
+opencode plugin add 'git+https://github.com/agentro-ir/opencode-plugin.git#v1.8.2'
 ```
 
 Restart Desktop. Review the AgentRo package source and select **Enable**. Its only requested capability is `server-write`, used for plugin RPC including wallet refresh and sign-in. Choose **Settings → AgentRo → Sign in with AgentRo**, or use the same button in the **AgentRo** session panel. The built-in Providers screen can show **Config** for a manually defined provider. The plugin’s own Settings page checks the AgentRo connection independently.
@@ -53,7 +53,7 @@ Restart open clients. Run `opencode models` and look for `agentro/`. Choose a mo
 2. Back up your config. On OpenCode 2, find the existing AgentRo package in `~/.config/opencode/opencode.json` or the project config. On OpenCode 1, update both `opencode.json` and `tui.json`. Replace only the Git tag, keeping all options and credentials. Running the install command again can create duplicates.
 
    ```text
-   git+https://github.com/agentro-ir/opencode-plugin.git#v1.8.1
+   git+https://github.com/agentro-ir/opencode-plugin.git#v1.8.2
    ```
 
 3. Restart open clients. If prompted, review the source and enable AgentRo. Check `opencode auth list` and look for `agentro/` in `opencode models`. A connected account needs no new login.
@@ -67,7 +67,7 @@ Restart open clients. Run `opencode models` and look for `agentro/`. Choose a mo
 | **Updates and recent releases** | **Terminal model search** |
 | [![Public notice area and new models by date](./docs/screenshots/updates.png)](./docs/screenshots/updates.png) | [![Terminal model search filtered by vision](./docs/screenshots/terminal.png)](./docs/screenshots/terminal.png) |
 
-Prices and availability reflect the catalog at capture time. Desktop screenshots use a sample wallet.
+Prices are rounded to whole Toman for display. Positive amounts that round to zero show as `<1 Toman`. Prices and availability reflect the catalog at capture time. Desktop screenshots use a sample wallet and notice. Check the installed version beside **Available balance**.
 
 ## Images in chat
 
@@ -91,7 +91,7 @@ You can also ask directly in chat.
 
 ## Track key usage
 
-In the Desktop session panel, open **AgentRo → Wallet → Key usage · 7 days**. Switch between **Spend**, **Requests** and **Tokens**, then select a bar to see the exact daily total. If the key has a daily cap, the meter always tracks today, even when you select another day.
+In the Desktop session panel, open **AgentRo → Wallet → Key usage · 7 days**. Switch between **Spend**, **Requests** and **Tokens**, then select a bar to see the daily total. If the key has a daily cap, the meter always tracks today, even when you select another day.
 
 The chart covers the connected key across all clients that use it. It includes today and six previous UTC days. Requests include failures. Tokens combine input and output. Spend uses the current Toman conversion rate. Select **Refresh** for the latest figures. The screenshots use a sample account.
 
@@ -160,7 +160,7 @@ Edit the existing plugin entry in `~/.config/opencode/opencode.json`. Keep your 
 {
   "plugins": [
     {
-      "package": "git+https://github.com/agentro-ir/opencode-plugin.git#v1.8.1",
+      "package": "git+https://github.com/agentro-ir/opencode-plugin.git#v1.8.2",
       "options": {
         "routing": "balanced",
         "minDiscount": 20,

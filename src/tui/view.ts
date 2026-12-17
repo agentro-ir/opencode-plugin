@@ -1,8 +1,8 @@
+import { money as toman } from "../money"
 import { mediaFacts, playgroundPath, marketFacts, highlight, type MarketSort } from "../market"
 import type { Model, State } from "../types"
 
 const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 })
-const toman = (value: number) => `${number.format(value)} Toman`
 const facts = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(" · ")
 
 export function status(state?: State) {

@@ -5,7 +5,7 @@ export const amount = (n: number) => {
   const [whole, fraction] = String(n).split(".")
   return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (fraction ? "." + fraction : "")
 }
-export const money = (n: number) => amount(n) + " Toman"
+export { money } from "../src/money"
 export const icon = (name: string, size = 16) =>
   ui.image({ src: "icons/" + name + ".svg", w: size, h: size, fit: "contain" })
 export function logo(m: Model) {

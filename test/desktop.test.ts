@@ -121,6 +121,9 @@ async function mount(extra = 0, imageTools = true, auth = "connected", mediaMaxC
 test("native Desktop loads the released entry and switches only chat models", async () => {
   const { find, click, calls, ctx } = await mount()
   expect(ctx.ComposerPill.show().label).toBe("AgentRo · 1,500 Toman")
+  expect(
+    find("Available balance · v" + JSON.parse(readFileSync("package.json", "utf8")).version),
+  ).toBeDefined()
   click("Use model")
   expect(calls).toEqual(["agentro/" + model.id])
   click("☆")

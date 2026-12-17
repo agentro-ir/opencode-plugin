@@ -1,5 +1,16 @@
 "use strict";
 
+// package.json
+var version = "1.8.2";
+
+// src/money.ts
+function price(value) {
+  const rounded = Math.round(Math.abs(value));
+  if (value !== 0 && !rounded) return value < 0 ? ">-1" : "<1";
+  return (value < 0 ? "-" : "") + String(rounded).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+var money = (value) => price(value) + " Toman";
+
 // src/market.ts
 var marketSorts = {
   "Best price": "best_price",
@@ -33,7 +44,7 @@ function mediaFacts(m) {
     m.ratios?.length && "Aspect ratios \xB7 " + m.ratios.join(", "),
     m.resolutions?.length && "Resolutions \xB7 " + m.resolutions.join(", "),
     m.durations?.length && "Durations (seconds) \xB7 " + m.durations.join(", "),
-    ...(m.tiers ?? []).map((t) => t.label + " \xB7 " + format.format(t.price) + " Toman / " + t.unit),
+    ...(m.tiers ?? []).map((t) => t.label + " \xB7 " + money(t.price) + " / " + t.unit),
     m.cacheHit != null && "Cache hit rate \xB7 " + format.format(m.cacheHit) + "%"
   ].filter(Boolean);
 }
@@ -48,7 +59,7 @@ var order = {
 };
 
 // src/settings.ts
-var amount = (value) => value == null ? "Unlimited" : value.toLocaleString("en-US") + " Toman";
+var amount = (value) => value == null ? "Unlimited" : money(value);
 function editPath(w) {
   return w.keyID ? "/app/keys?edit=" + w.keyID : "/app/keys";
 }
@@ -114,7 +125,6 @@ var amount2 = (n) => {
   const [whole, fraction] = String(n).split(".");
   return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (fraction ? "." + fraction : "");
 };
-var money = (n) => amount2(n) + " Toman";
 var icon = (name, size = 16) => ui.image({ src: "icons/" + name + ".svg", w: size, h: size, fit: "contain" });
 function logo(m) {
   const key = m.creator.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -209,7 +219,7 @@ module.exports = plugin.defineWindow((ctx) => {
   let noticeVersion = 0;
   async function loadNotices() {
     const target = servers.Current();
-    const version = ++noticeVersion;
+    const version2 = ++noticeVersion;
     noticeStatus = "Loading notices\u2026";
     notices = [];
     redraw();
@@ -222,13 +232,13 @@ module.exports = plugin.defineWindow((ctx) => {
       const response = await server.RpcAsync("agentro", "notices", {}, { server: target, timeout: 15 });
       const items = (response.json?.output ?? response.json)?.items;
       if (!response.ok || !Array.isArray(items)) throw Error();
-      if (version !== noticeVersion || target !== servers.Current()) return;
+      if (version2 !== noticeVersion || target !== servers.Current()) return;
       notices = items;
       noticeStatus = items.length ? "" : "No public notices right now.";
     } catch {
-      if (version === noticeVersion) noticeStatus = "Notices unavailable. Try Refresh.";
+      if (version2 === noticeVersion) noticeStatus = "Notices unavailable. Try Refresh.";
     } finally {
-      if (version === noticeVersion) redraw();
+      if (version2 === noticeVersion) redraw();
     }
   }
   async function read(force = false) {
@@ -241,7 +251,7 @@ module.exports = plugin.defineWindow((ctx) => {
       loginError = "";
     }
     if (section === "Updates") void loadNotices();
-    const version = ++revision;
+    const version2 = ++revision;
     busy = true;
     error = "";
     redraw();
@@ -254,27 +264,27 @@ module.exports = plugin.defineWindow((ctx) => {
       };
       const next = await call(force ? "refresh" : "list", {});
       if (!Array.isArray(next?.models)) throw Error();
-      if (version !== revision || target !== servers.Current()) return;
+      if (version2 !== revision || target !== servers.Current()) return;
       if (Object.prototype.hasOwnProperty.call(marketSorts, sort)) {
         try {
           const ranked = await call("sort", { sort: marketSorts[sort] });
           if (!Array.isArray(ranked?.models)) throw Error();
           next.models = ranked.models;
         } catch {
-          if (version === revision) {
+          if (version2 === revision) {
             sort = "Catalog";
             error = "Market order unavailable. Showing catalog order.";
           }
         }
       }
-      if (version === revision && target === servers.Current()) state = next;
+      if (version2 === revision && target === servers.Current()) state = next;
     } catch {
-      if (version === revision) {
+      if (version2 === revision) {
         state = void 0;
         error = "AgentRo unavailable. Check your connection and refresh.";
       }
     } finally {
-      if (version === revision) {
+      if (version2 === revision) {
         busy = false;
         redraw();
       }
@@ -342,7 +352,7 @@ module.exports = plugin.defineWindow((ctx) => {
       row(
         icon("agentro", 36),
         ui2.col({ gap: 2 }, [
-          caption("Available balance"),
+          caption("Available balance \xB7 v" + version),
           ui2.text(wallet ? money(wallet.available) : data?.auth === "connected" ? "Connected" : "AgentRo", {
             weight: "medium",
             size: 18,
@@ -397,7 +407,7 @@ module.exports = plugin.defineWindow((ctx) => {
                 day = d.date;
                 redraw();
               },
-              help: d.date + " \xB7 " + amount2(d[metric])
+              help: d.date + " \xB7 " + (metric === "spend" ? money(d.spend) : amount2(d[metric]))
             },
             [
               ui2.col({
@@ -501,8 +511,8 @@ module.exports = plugin.defineWindow((ctx) => {
         })
       ]),
       m.inputPrice != null && ui2.row({ gap: 10, wrap: true, align: "center" }, [
-        stat("Input", amount2(m.inputPrice), "status-info"),
-        stat("Output", m.outputPrice == null ? "\u2014" : amount2(m.outputPrice), "text-strong"),
+        stat("Input", price(m.inputPrice), "status-info"),
+        stat("Output", m.outputPrice == null ? "\u2014" : price(m.outputPrice), "text-strong"),
         caption("Toman / 1M tokens")
       ]),
       m.unitPrice != null && ui2.text((m.startingPrice ? "From " : "") + money(m.unitPrice) + " / " + m.unit, {

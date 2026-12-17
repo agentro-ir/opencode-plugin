@@ -1,3 +1,5 @@
+import { version } from "../package.json"
+import { price } from "../src/money"
 import plugin = require("@opencode/plugin")
 import ui = require("@opencode/ui")
 import type { State, Model, Wallet } from "../src/types"
@@ -180,7 +182,7 @@ export = plugin.defineWindow((ctx) => {
       row(
         icon("agentro", 36),
         ui.col({ gap: 2 }, [
-          caption("Available balance"),
+          caption("Available balance · v" + version),
           ui.text(wallet ? money(wallet.available) : data?.auth === "connected" ? "Connected" : "AgentRo", {
             weight: "medium",
             size: 18,
@@ -237,7 +239,7 @@ export = plugin.defineWindow((ctx) => {
                 day = d.date
                 redraw()
               },
-              help: d.date + " · " + amount(d[metric]),
+              help: d.date + " · " + (metric === "spend" ? money(d.spend) : amount(d[metric])),
             },
             [
               ui.col({
@@ -358,8 +360,8 @@ export = plugin.defineWindow((ctx) => {
       ]),
       m.inputPrice != null &&
         ui.row({ gap: 10, wrap: true, align: "center" }, [
-          stat("Input", amount(m.inputPrice), "status-info"),
-          stat("Output", m.outputPrice == null ? "—" : amount(m.outputPrice), "text-strong"),
+          stat("Input", price(m.inputPrice), "status-info"),
+          stat("Output", m.outputPrice == null ? "—" : price(m.outputPrice), "text-strong"),
           caption("Toman / 1M tokens"),
         ]),
       m.unitPrice != null &&

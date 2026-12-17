@@ -85,7 +85,7 @@ test("model details keep zero prices, units, routing preference and stale-catalo
     "10% off",
     "20%",
     "Per million tokens",
-    "1,245.5 Toman",
+    "1,246 Toman",
     "0 Toman",
     "/models",
     "/agentro-refresh",

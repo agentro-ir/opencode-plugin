@@ -1,3 +1,4 @@
+import { money } from "./money"
 import type { Model } from "./types"
 
 export const marketSorts = {
@@ -64,7 +65,7 @@ export function mediaFacts(m: Model) {
     m.ratios?.length && "Aspect ratios · " + m.ratios.join(", "),
     m.resolutions?.length && "Resolutions · " + m.resolutions.join(", "),
     m.durations?.length && "Durations (seconds) · " + m.durations.join(", "),
-    ...(m.tiers ?? []).map((t) => t.label + " · " + format.format(t.price) + " Toman / " + t.unit),
+    ...(m.tiers ?? []).map((t) => t.label + " · " + money(t.price) + " / " + t.unit),
     m.cacheHit != null && "Cache hit rate · " + format.format(m.cacheHit) + "%",
   ].filter(Boolean)
 }

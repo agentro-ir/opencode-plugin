@@ -1,3 +1,4 @@
+import { price as rate, money } from "./money"
 import type { PermissionEvaluation } from "@opencode/plugin/promise/permission"
 import { setTimeout as delay } from "node:timers/promises"
 import { join } from "node:path"
@@ -62,23 +63,25 @@ function estimate(m: Model, size?: string) {
   if (m.unitPrice && (m.unit === "image" || m.unit === "megapixel")) {
     if (m.unit === "megapixel" && m.ratios?.length)
       return {
-        text: "Variable · " + fmt(m.unitPrice) + " Toman per megapixel. Total depends on output dimensions.",
+        unitRate: m.unitPrice,
+        text: "Variable · " + rate(m.unitPrice) + " Toman per megapixel. Total depends on output dimensions.",
       }
     const [width, height] = (size ?? "1024x1024").split("x").map(Number)
     const mp = m.unit === "megapixel" ? (width * height) / 1e6 : 1
     const price = m.unitPrice * mp
     return {
       price,
-      text: "From " + fmt(price) + " Toman" + (m.unit === "megapixel" ? " (" + fmt(mp) + " MP)" : ""),
+      text: "From " + rate(price) + " Toman" + (m.unit === "megapixel" ? " (" + fmt(mp) + " MP)" : ""),
     }
   }
   if (m.inputPrice != null && m.outputPrice != null && (m.inputPrice || m.outputPrice))
     return {
+      tokenRates: [m.inputPrice, m.outputPrice],
       text:
         "Variable · " +
-        fmt(m.inputPrice) +
+        rate(m.inputPrice) +
         " input / " +
-        fmt(m.outputPrice) +
+        rate(m.outputPrice) +
         " output Toman per 1M tokens. Total unknown.",
     }
 }
@@ -240,7 +243,7 @@ export function imageTool(host: Host, services: Services): Tool.Info<typeof inpu
         const deadline = AbortSignal.any([signal, AbortSignal.timeout(180000)])
         const details = [
           quote.text + " · One paid " + (source ? "edit" : "image"),
-          "Actual cost can be higher. No hard cap. Available " + fmt(w.available) + " Toman.",
+          "Actual cost can be higher. No hard cap. Available " + rate(w.available) + " Toman.",
           [literal(m.id), (ratios ? ratio : size) ?? "Default shape", resolution && literal(resolution)]
             .filter(Boolean)
             .join(" · "),
@@ -295,7 +298,7 @@ export function imageTool(host: Host, services: Services): Tool.Info<typeof inpu
         const cost = response.headers.get("X-Agentro-Cost-Toman"),
           request = response.headers.get("X-Agentro-Request-Id")
         receipt = [
-          cost && /^\d+(\.\d+)?$/.test(cost) ? cost + " Toman" : "Check Activity for the final charge",
+          cost && /^\d+(\.\d+)?$/.test(cost) ? money(Number(cost)) : "Check Activity for the final charge",
           request && /^[a-zA-Z0-9_-]{1,128}$/.test(request) ? "Request " + request : "",
         ]
           .filter(Boolean)

@@ -1,6 +1,7 @@
+import { money } from "./money"
 import type { State, Wallet } from "./types"
 
-const amount = (value?: number) => (value == null ? "Unlimited" : value.toLocaleString("en-US") + " Toman")
+const amount = (value?: number) => (value == null ? "Unlimited" : money(value))
 
 export function editPath(w: Wallet) {
   return w.keyID ? "/app/keys?edit=" + w.keyID : "/app/keys"

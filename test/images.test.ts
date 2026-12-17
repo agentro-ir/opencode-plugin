@@ -94,11 +94,11 @@ test("a fresh decision is required for every render, including with permissive h
   expect(await run({ action: "list", model: "edit" })).toContain("canvas-edit")
   expect(state.form).toBeNull()
   expect(await run()).toContain("cancelled")
-  expect(state.form.fields[0].description).toContain("12.34 Toman")
+  expect(state.form.fields[0].description).toContain("12 Toman")
   expect(state.requests).toHaveLength(0)
   state.decision = "approve"
   const result = await run({ name: "hero", shape: "landscape" })
-  expect(result).toContain("13.42 Toman")
+  expect(result).toContain("13 Toman")
   expect(result).toContain("receipt")
   expect(result).not.toContain("fake-key")
   const [file] = readdirSync(root)
@@ -328,4 +328,18 @@ test("a transient artifact failure retries only the download", async () => {
         : new Response(Buffer.from(pixel, "base64"))
   expect(await run()).toContain("Saved")
   expect(state.requests.map((r) => r.init.method)).toEqual(["POST", "GET", "GET"])
+})
+
+test("a token rate change requires fresh consent even when both prices round to the same Toman", async () => {
+  const { state, run } = fixture()
+  const m = state.rows[0].agentro
+  delete m.media
+  m.pricing.unit = "per_1m_tokens"
+  m.pricing.input_toman = 12.1
+  state.decision = "approve"
+  state.answer = () => {
+    m.pricing.input_toman = 12.2
+  }
+  expect(await run()).toContain("changed")
+  expect(state.requests).toHaveLength(0)
 })
